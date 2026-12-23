@@ -45,7 +45,7 @@ Para ativar a publicação, em **Settings → Pages**, selecione **GitHub Action
 
 Esses valores `VITE_*` são incluídos no JavaScript público. Use somente URLs e chaves públicas; nunca coloque chaves AzuraCast, `service_role`, senhas ou tokens administrativos nessas variáveis. Configure credenciais privadas como secrets no backend/Edge Function.
 
-O workflow de Pages executa `npm ci` e `npm run build` a cada push em `main`, envia `dist/` como artefato e publica via GitHub Actions. Para receber deploy, **Settings → Pages → Build and deployment → Source** deve estar definido como **GitHub Actions**; o `GITHUB_TOKEN` do workflow não tem permissão administrativa para criar essa configuração. O workflow de validação roda em pull requests. A URL esperada é `https://linkialex-star.github.io/xcape/`.
+O workflow de Pages executa `npm ci` e `npm run build` a cada push em `main`, envia `dist/` como artefato e publica via GitHub Actions. Para receber deploy, **Settings → Pages → Build and deployment → Source** deve estar definido como **GitHub Actions**; o `GITHUB_TOKEN` do workflow não tem permissão administrativa para criar essa configuração. O workflow de validação roda em pull requests. A URL esperada é `https://sinth-core.github.io/xcape/`.
 
 Se uma execução aparecer como `action_required` sem jobs, revise a política de Actions e as regras do repositório; esse bloqueio ocorre antes do YAML e não pode ser contornado pelo workflow. Se `Configure Pages` responder `404`, habilite Pages com **GitHub Actions** em **Settings → Pages**. Essas configurações são controladas pelo repositório, não pelo YAML.
 
@@ -427,7 +427,7 @@ A alteração do código não habilita por si só o provedor Google nem cria cre
 1. GitHub → Settings → Secrets and variables → Actions → Variables: definir `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` do projeto correto.
 2. Supabase → Authentication → Providers → Google: habilitar o provedor e cadastrar o OAuth Client ID e Client Secret.
 3. Google Cloud Console → OAuth Client Web: adicionar como URI de redirecionamento autorizada `https://<PROJECT_REF>.supabase.co/auth/v1/callback`.
-4. Supabase → Authentication → URL Configuration: Site URL `https://linkialex-star.github.io/xcape/` e Redirect URLs incluindo `https://linkialex-star.github.io/xcape/**`.
+4. Supabase → Authentication → URL Configuration: Site URL `https://sinth-core.github.io/xcape/` e Redirect URLs incluindo `https://sinth-core.github.io/xcape/**`.
 5. Aplicar as migrations do projeto, incluindo `202612160002_google_owner_auth.sql`.
 
 O Client Secret Google, Supabase service role/secret key e API key AzuraCast nunca devem ser enviados ao GitHub, ao chat ou ao bundle do frontend.
@@ -525,9 +525,9 @@ Não foi possível clicar no botão, selecionar a conta Google e observar a sess
 
 ### Teste manual de aceite necessário
 
-1. Abrir `https://linkialex-star.github.io/xcape/#admin` em uma janela normal do navegador.
+1. Abrir `https://sinth-core.github.io/xcape/#admin` em uma janela normal do navegador.
 2. Clicar em **Continuar com Google** e selecionar `linkialex@gmail.com`.
-3. Confirmar retorno para `https://linkialex-star.github.io/xcape/#admin` com o painel administrativo aberto.
+3. Confirmar retorno para `https://sinth-core.github.io/xcape/#admin` com o painel administrativo aberto.
 4. Confirmar que a sessão persiste após atualizar a página.
 5. Fazer logout e repetir com outra conta Google; o acesso deve ser recusado.
 
@@ -764,7 +764,7 @@ As alterações foram enviadas para a branch principal. O deploy público depend
 - A inspeção do código não encontrou erro de compilação no módulo público; a aplicação dependia de uma renderização React sem uma fronteira de erro, então uma exceção durante a montagem poderia deixar a área raiz vazia.
 - `src/main.tsx` recebeu uma `AppErrorBoundary` para capturar falhas de renderização e mostrar diagnóstico técnico em uma tela XCAPE escura, com opção de recarregar. Também há uma mensagem explícita se o elemento `#root` não existir.
 - Os rankings Spotify permanecem incorporados em iframes oficiais. Falhas de carregamento desses embeds não devem derrubar a aplicação React.
-- Próxima validação obrigatória: abrir `https://linkialex-star.github.io/xcape/` em navegador desktop e celular, verificar console e confirmar que os embeds Spotify carregam. O build/deploy verde, isoladamente, não comprova que o navegador do visitante esteja sem erros.
+- Próxima validação obrigatória: abrir `https://sinth-core.github.io/xcape/` em navegador desktop e celular, verificar console e confirmar que os embeds Spotify carregam. O build/deploy verde, isoladamente, não comprova que o navegador do visitante esteja sem erros.
 
 
 ## Correção adicional — tela branca / GitHub Pages
