@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Sinth WebOS — Desktop Linux no navegador</title>
+<meta name="description" content="Sinth WebOS: desktop minimalista e futurista em aero glass, com kernel Linux real, terminal, arquivos e programas funcionais, direto no navegador." />
+<link rel="stylesheet" href="terminal.css?v=20261223-6" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/css/xterm.css" />
+</head>
+<body>
+<div class="desktop wp-espaco" id="sinthDesktop">
+  <!-- ícones da área de trabalho -->
+  <div class="desk-icons" id="deskIcons" aria-label="Área de trabalho"></div>
+
+  <!-- janelas são criadas pelo gerenciador em sinthos.js -->
+  <div id="winLayer"></div>
+
+  <!-- menu de contexto: botão direito no desktop / pressionar e segurar no toque -->
+  <div class="ctx-menu hidden" id="ctxMenu" role="menu" aria-label="Menu de contexto da área de trabalho"></div>
+
+  <!-- menu principal -->
+  <div class="menu hidden" id="mainMenu" role="menu" aria-label="Menu do Sinth WebOS">
+    <div class="menu-side">
+      <div class="menu-user"><span class="avatar" aria-hidden="true">x</span><div><b>xcape</b><small>Sinth OS 1.0</small></div></div>
+      <div class="menu-power">
+        <button type="button" data-power="lock" title="Bloquear a tela">🔒<span>Bloquear</span></button>
+        <button type="button" data-power="restart" title="Reiniciar o sistema">↻<span>Reiniciar</span></button>
+        <button type="button" data-power="off" title="Desligar o sistema">⏻<span>Desligar</span></button>
+      </div>
+    </div>
+    <div class="menu-main">
+      <input id="menuSearch" type="search" placeholder="Pesquisar programas…" aria-label="Pesquisar programas" autocomplete="off" />
+      <div class="menu-apps" id="menuApps"></div>
+      <p class="menu-note">Kernel Linux real no Terminal · <b>Ctrl+Alt+T</b> abre · <b>Super</b> abre este menu · botão direito no desktop abre o menu de contexto</p>
+    </div>
+  </div>
+
+  <!-- painel inferior: só do sistema, sem links para outros projetos -->
+  <div class="panel" id="panel">
+    <button class="menu-btn" id="menuBtn" type="button" aria-haspopup="true" aria-expanded="false">
+      <span class="menu-mark" aria-hidden="true">S</span><span class="menu-label">Menu</span>
+    </button>
+    <div class="panel-pins" id="panelPins" aria-label="Programas fixados"></div>
+    <div class="panel-tasks" id="panelTasks" aria-label="Janelas abertas"></div>
+    <div class="panel-tray">
+      <button class="tray-btn" id="trayNet" type="button" title="Rede"></button>
+      <button class="tray-btn" id="trayFull" type="button" title="Tela cheia">⛶</button>
+      <button class="tray-clock" id="trayClock" type="button" title="Data e hora"></button>
+    </div>
+  </div>
+
+  <!-- calendário do relógio -->
+  <div class="calendar hidden" id="calendar" role="dialog" aria-label="Calendário"></div>
+
+  <!-- abertura: Sinth metálico, WebOS surgindo, logo-planeta girando no espaço
+       + barra de progresso honesta do boot real -->
+  <div class="boot-splash" id="bootSplash" role="status" aria-label="Carregando o Sinth WebOS">
+    <div class="splash-stars" aria-hidden="true"></div>
+    <div class="splash-stage" aria-hidden="true">
+      <div class="planet"><span class="planet-s">S</span><i class="planet-ring"></i><i class="planet-shade"></i></div>
+      <div class="splash-word"><span class="splash-sinth">sinth</span><span class="splash-webos">WebOS</span></div>
+    </div>
+    <div class="splash-bar"><div id="splashBarFill"></div></div>
+    <p class="splash-msg" id="splashMsg">Carregando o sistema…</p>
+    <p class="splash-pct" id="splashPct"></p>
+  </div>
+
+  <!-- tela de bloqueio / desligado -->
+  <div class="lock hidden" id="lockScreen">
+    <div class="lock-clock" id="lockClock"></div>
+    <div class="lock-user"><span class="avatar big" aria-hidden="true">x</span><b>xcape</b></div>
+    <button class="lock-btn" id="lockBtn" type="button">Entrar</button>
+    <p class="lock-note" id="lockNote"></p>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/lib/xterm.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@xterm/addon-fit@0.10.0/lib/addon-fit.js" defer></script>
+<script src="sinthos.js?v=20261223-6" defer></script>
+</body>
+</html>

@@ -1,5 +1,17 @@
 # Sinth WebOS — histórico de versões
 
+## Sinth OS 1.0 — terminal com kernel Linux real (23/12/2026)
+
+- Terminal de verdade no Sinth WebOS: kernel Linux 7.3.10-0-virt bootando
+  em PC x86 emulado (v86/WebAssembly), distro Sinth OS leve estilo Termux
+  sobre base Alpine, bash, sudo, `pkg` e `sudo apt update` instalando
+  pacotes reais do repositório Sinth curado.
+- Atalho Terminal na área de trabalho e no dock; janela com comportamento
+  Linux (Ctrl+Alt+T, Alt+Tab, Super, Ctrl+C, Ctrl+Shift+C/V).
+- Publicado no site Sinth e copiado para este repositório em
+  `sinth-webos/sinth-os/`, preservando o desktop original. Notas completas
+  e limites honestos em [README.md](README.md).
+
 ## 1.0.0-beta.1 — desktop ampliado
 
 ### Aplicativos adicionados
