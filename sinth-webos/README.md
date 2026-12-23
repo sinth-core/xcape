@@ -93,9 +93,13 @@ roda em PC x86 emulado.
 - **Rede**: app **Rede** com conectividade do navegador, teste real de IP público e DNS, e rede do guest (`ip addr`, rotas, `/etc/resolv.conf`); ícone de rede do painel abre o app.
 - **Logs do Sistema**: eventos do desktop, boot/kernel (serial) e `dmesg` do guest, com filtros e download `.txt`.
 - **Atualizações**: verificar e aplicar pelo repositório Sinth (`sudo apt update` + `apk upgrade`) no Linux real.
+- **Identidade visual Sinth**: paleta azul petróleo, preto, azul claro, branco e cinza, cantos quadrados, barra de tarefas fina com **Iniciar**, papel de parede próprio “Sinth WebOS”, tela de login elaborada em vidro petróleo e seletor de sessão Petróleo/Grafite/Gelo — sem citações a outros sistemas.
 - **Login/sessão**: tela de login do usuário **xcape** ao ligar, com opção “entrar direto na próxima vez” (também em Configurações); bloquear/desbloquear mantém o Linux rodando atrás. Sudo sem senha — nenhuma senha inventada.
 - **Dispositivos**: USB (WebUSB), arquivos/pastas do aparelho, câmera/microfone/saída de áudio enumerados, armazenamento e bateria — limites do navegador declarados.
 - **Manual do sistema**: app **Help** navegável com busca (15 tópicos) e o mesmo manual no Terminal — `help`, `help <topico>`, `man <topico>` (páginas em `/usr/share/sinth/manual.txt`, instaladas no guest na inicialização a partir de `manual.txt`/`sinth-help.sh` desta pasta).
 - **Loja de Apps**: busca de apps e pacotes, categorias (Produtividade, Criatividade, Utilidades, Sistema e Terminal, Jogos e Diversão) com **10 sugestões instaláveis em cada uma** — novos mini-apps funcionais (Tarefas, Pomodoro, Relógio Mundial, Contador de Palavras, Paleta de Cores, Piano, Metrônomo, Dados, Emojis, Base64/URL, Formatador JSON, Hash SHA-256, UUID, Pedra-Papel-Tesoura, Adivinhe o Número, Teste de Reação) e pacotes do sistema pelo repositório Sinth.
 
-- **Identidade visual Sinth** (2026-12-23): azul petróleo, preto, azul claro, branco e cinza; cantos quadrados, barra de tarefas fina com Iniciar, papel de parede “Sinth WebOS”, login elaborado em vidro petróleo, seletor Petróleo/Grafite/Gelo.
+## Atualização 2026-12-23 — tema único Petróleo, espaço e loading cinematográfico
+- **Tema único Petróleo**: seletor Grafite/Gelo removido; sessões antigas migram sozinhas. **Barra de tarefas fina** (34px, 36px no celular) com Iniciar, sem esticar em tema antigo salvo.
+- **Fundo do desktop**: imagem de espaço profundo (`wallpaper.svg`, nebulosa petróleo e Via Láctea) com “Sinth WebOS” discreto.
+- **Loading cinematográfico**: explosão interestelar em canvas (nebulosa, ondas de choque, partículas em profundidade), logo **SINTH** sendo escrito letra a letra em luz com ponta luminosa, **WEB OS** surgindo em seguida, fundo preto e barra branca fina acompanhando o boot real — sem estética WordArt.
