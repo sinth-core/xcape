@@ -1,14 +1,10 @@
-# Sinth WebOS
+# Sinth WebOS + Sinth OS
 
-Desktop web da Sinth — interface em janelas, barra de tarefas, menu e
-aplicativos, direto no navegador, sem instalar nada.
+Página do Sinth WebOS no site Sinth: desktop original embutido de [sinth-core/xcape](https://github.com/sinth-core/xcape) e, abaixo, a área de trabalho com o **Terminal** do Sinth OS.
 
-- **Desktop:** [desktop.html](desktop.html) (original, Beta 1.0)
-- **Preview:** [index.html](index.html)
-- **Terminal · Sinth OS:** [sinth-os/index.html](sinth-os/index.html)
-- **Histórico de versões:** [CHANGELOG.md](CHANGELOG.md)
-- **Arquitetura e roadmap:** [../docs/SINTH-WEBOS.md](../docs/SINTH-WEBOS.md)
-- **No site Sinth:** https://linkialex-star.github.io/SINTH-S/webos/
+- **No ar:** https://linkialex-star.github.io/SINTH-S/webos/
+- **Desktop original:** https://sinth-core.github.io/xcape/sinth-webos/desktop.html
+- **Cópia no Xcape:** `sinth-webos/sinth-os/` no repositório sinth-core/xcape
 
 ## Sinth OS — terminal com kernel Linux real (atualização de 23/12/2026)
 
@@ -62,3 +58,28 @@ kernel.
 - Antes, o terminal do desktop era um shell virtual demonstrativo,
   restrito ao workspace — substituído em função pelo Sinth OS, sem apagar
   o desktop original.
+
+## Desktop estilo Linux Mint (atualização de 23/12/2026, madrugada)
+
+A página virou o próprio sistema em tela cheia: **desktop estilo Linux Mint
+(Cinnamon)** em programação web — área de trabalho com ícones, painel inferior
+só do sistema (Menu, programas fixados, janelas abertas, rede, tela cheia e
+relógio com calendário), menu principal com busca e energia
+(bloquear/reiniciar/desligar) e janelas que arrastam, redimensionam,
+minimizam, maximizam e fecham. **Sem barra para outros projetos Sinth.**
+
+Programas funcionais: **Terminal** (kernel Linux real, `sudo apt update`
+funcionando), **Arquivos** e **Editor de Texto** (guardados neste navegador),
+**Calculadora**, **Configurações** (papel de parede, memória do guest, tela
+cheia, hardware detectado) e **Sobre o Sistema** (kernel, hardware e limites
+honestos). Atalhos: `Ctrl+Alt+T`, `Super`, `Alt+Tab`, `Alt+F4`, `Alt+F10`.
+Hardware: RAM do guest adaptada ao aparelho (256–768 MB), detecção de
+núcleos/memória/toque/rede/bateria/armazenamento e teclas extras no Terminal
+para celular. Limite: o navegador não entrega USB/disco/GPU reais — o Linux
+roda em PC x86 emulado.
+
+## Atualização 2026-12-23 — Loja, Firefox, boot e sessão
+- **Loja de Apps** funcional: apps do desktop instaláveis (Desenho, Cronômetro, Conversor, Gerador de Senhas, Notas Adesivas, Jogo da Memória) e pacotes do sistema instalados no Linux real pelo repositório Sinth.
+- **Firefox** é o navegador padrão do sistema (ícone, janela própria, links do sistema abrem nele; páginas que proíbem incorporação abrem pelo botão ↗).
+- O **kernel carrega na inicialização**, durante a tela de carregamento com barra de progresso — o Terminal abre com o sistema pronto.
+- **Salvar sessão** (menu e área de trabalho) exporta `sinth-webos-xcape.config` com personalizações, apps instalados e arquivos; **Importar sessão** restaura de um `.config`.
