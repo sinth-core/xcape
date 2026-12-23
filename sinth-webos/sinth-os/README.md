@@ -78,12 +78,22 @@ núcleos/memória/toque/rede/bateria/armazenamento e teclas extras no Terminal
 para celular. Limite: o navegador não entrega USB/disco/GPU reais — o Linux
 roda em PC x86 emulado.
 
+## Atualização 2026-12-23 — Loja, Firefox, boot e sessão
+- **Loja de Apps** funcional: apps do desktop instaláveis (Desenho, Cronômetro, Conversor, Gerador de Senhas, Notas Adesivas, Jogo da Memória) e pacotes do sistema instalados no Linux real pelo repositório Sinth.
+- **Firefox** é o navegador padrão do sistema (ícone, janela própria, links do sistema abrem nele; páginas que proíbem incorporação abrem pelo botão ↗).
+- O **kernel carrega na inicialização**, durante a tela de carregamento com barra de progresso — o Terminal abre com o sistema pronto.
+- **Salvar sessão** (menu e área de trabalho) exporta `sinth-webos-xcape.config` com personalizações, apps instalados e arquivos; **Importar sessão** restaura de um `.config`.
+- **Área de Trabalho Remota**: cliente VNC real (noVNC) — conecte num servidor via websockify (`wss://…`); testado contra servidor VNC real.
+- **USB e Arquivos**: reconhecimento de dispositivos via WebUSB e abertura de arquivos/pastas do aparelho (File System Access), com fallback honesto onde o navegador não expõe.
+- **Gerenciador do Sistema**: uso de recursos ao vivo (kernel guest, memória da página, janelas, armazenamento, bateria) e hardware detectado.
+
 ## Atualização 2026-12-23 — o básico de um Linux, manual e loja com categorias
 - **Serviços/init**: tela de carregamento mostra a última linha do boot; app **Serviços** com estado real, processos (`ps`), uptime e init lidos ao vivo do guest.
 - **Usuários e permissões**: app **Usuários** lê `id`, `/etc/passwd` e grupos do guest; criar/remover usuário e dar/tirar sudo (grupo `wheel`) de verdade (vale na sessão; recarregar reinicia o guest).
 - **Rede**: app **Rede** com conectividade do navegador, teste real de IP público e DNS, e rede do guest (`ip addr`, rotas, `/etc/resolv.conf`); ícone de rede do painel abre o app.
 - **Logs do Sistema**: eventos do desktop, boot/kernel (serial) e `dmesg` do guest, com filtros e download `.txt`.
 - **Atualizações**: verificar e aplicar pelo repositório Sinth (`sudo apt update` + `apk upgrade`) no Linux real.
+- **Identidade visual Sinth**: paleta azul petróleo, preto, azul claro, branco e cinza, cantos quadrados, barra de tarefas fina com **Iniciar**, papel de parede próprio “Sinth WebOS”, tela de login elaborada em vidro petróleo e seletor de sessão Petróleo/Grafite/Gelo — sem citações a outros sistemas.
 - **Login/sessão**: tela de login do usuário **xcape** ao ligar, com opção “entrar direto na próxima vez” (também em Configurações); bloquear/desbloquear mantém o Linux rodando atrás. Sudo sem senha — nenhuma senha inventada.
 - **Dispositivos**: USB (WebUSB), arquivos/pastas do aparelho, câmera/microfone/saída de áudio enumerados, armazenamento e bateria — limites do navegador declarados.
 - **Manual do sistema**: app **Help** navegável com busca (15 tópicos) e o mesmo manual no Terminal — `help`, `help <topico>`, `man <topico>` (páginas em `/usr/share/sinth/manual.txt`, instaladas no guest na inicialização a partir de `manual.txt`/`sinth-help.sh` desta pasta).
