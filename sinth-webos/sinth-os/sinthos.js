@@ -1,13 +1,13 @@
 /* Sinth WebOS — desktop elegante em vidro petróleo (preto,
    branco, azul claro e cinza), em programação web,
-   com Linux de verdade dentro: kernel 7.3 bootando em emulador x86 (v86/
-   WebAssembly), distro Sinth OS leve estilo Termux sobre base Alpine.
+   com Linux de verdade dentro: kernel Debian 13 amd64 bootando em emulador x86-64 (v86_64/
+   WebAssembly), ambiente Debian GNU/Linux 13 (trixie) sobre kernel Linux x86.
    Nada aqui é shell simulado: o Terminal fala com a serial do kernel.
    O painel é só do sistema — sem barra para outros projetos. */
 (function () {
   "use strict";
-  var V86_BASE = "https://cdn.jsdelivr.net/npm/v86@0.5.494/build/";
-  var BIOS_BASE = "https://cdn.jsdelivr.net/gh/copy/v86@master/bios/";
+  var V86_BASE = "https://linkialex-star.github.io/SINTH-S/webos/vendor/v86_64/build/";
+  var BIOS_BASE = "https://linkialex-star.github.io/SINTH-S/webos/vendor/v86_64/bios/";
   var desktop = document.getElementById("sinthDesktop");
   var winLayer = document.getElementById("winLayer");
   var $ = function (id) { return document.getElementById(id); };
@@ -26,6 +26,8 @@
   /* ---------- configurações e arquivos (guardados no navegador) ---------- */
   var settings = { wallpaper: "wp-espaco", ram: "auto", installed: [], pkgInstalled: [], browser: "firefox", autologin: false, session: "petroleo" };
   try { Object.assign(settings, JSON.parse(localStorage.getItem("sinthos-settings") || "{}")); } catch (e) {}
+  if (settings.ram === "512") settings.ram = "auto"; /* perfil antigo insuficiente para o initramfs Debian 13 */
+  settings.pkgInstalled = []; /* os pacotes do guest vivem na RAM e não sobrevivem a um reload */
   /* identidade nova: papéis antigos (verde/roxo) viram o espaço */
   settings.wallpaper = "wp-espaco"; /* tema único: Petróleo, fundo de espaço */
   settings.session = "petroleo";
@@ -38,10 +40,10 @@
   if (!fsRoot || fsRoot.type !== "dir") {
     fsRoot = { name: "xcape", type: "dir", children: [
       { name: "Documentos", type: "dir", children: [
-        { name: "boas-vindas.txt", type: "file", content: "Bem-vindo ao Sinth WebOS.\n\nEste é um desktop minimalista e futurista rodando no navegador.\nBotão direito no desktop (ou pressionar e segurar no toque)\nabre o menu de contexto.\nO Terminal boota um kernel Linux de verdade: experimente\n\n  neofetch\n  sudo apt update\n  pkg install tree\n\nOs arquivos daqui ficam guardados neste navegador.\n" }
+        { name: "boas-vindas.txt", type: "file", content: "Bem-vindo ao Sinth WebOS.\n\nEste é um desktop minimalista e futurista rodando no navegador.\nBotão direito no desktop (ou pressionar e segurar no toque)\nabre o menu de contexto.\nO Terminal boota um kernel Linux de verdade: experimente\n\n  neofetch\n  sudo apt update\n  sudo apt install tree\n\nOs arquivos daqui ficam guardados neste navegador.\n" }
       ] },
       { name: "Notas", type: "dir", children: [] },
-      { name: "leia-me.txt", type: "file", content: "Sinth OS 1.0 (WebOS Edition)\nKernel Linux 7.3 · distro leve estilo Termux\nUsuário: xcape\n" }
+      { name: "leia-me.txt", type: "file", content: "Sinth WebOS Debian Edition\nDebian GNU/Linux 13 (trixie), amd64 · kernel Linux\nUsuário: xcape\n" }
     ] };
     saveFs();
   }
@@ -63,17 +65,17 @@
     };
   }
   function guestRamMB() {
-    if (settings.ram !== "auto") return parseInt(settings.ram, 10);
-    var h = hw();
-    if (h.deviceMemoryGB && h.deviceMemoryGB <= 2) return 256;
-    if (h.mobile) return h.deviceMemoryGB && h.deviceMemoryGB <= 4 ? 320 : 384;
-    if (h.deviceMemoryGB >= 8 && h.cores >= 8) return 768;
-    return 512;
+    if (settings.ram !== "auto") return Math.max(768, parseInt(settings.ram, 10) || 768);
+    // Debian 13 rootfs is embedded in a ~181 MB compressed initramfs.
+    // 512 MB leaves too little room for the unpacked rootfs during early boot.
+    // 768 MB is the minimum automatic profile; 1 GB remains selectable.
+    return 768;
   }
 
   /* ---------- programas ---------- */
   var APPS = [
     { id: "terminal", name: "Terminal", icon: "&gt;_", desc: "Kernel Linux real", w: 860, h: 540, desk: true, pin: true },
+    { id: "cinnamon", name: "Desktop Cinnamon", icon: "🖥️", desc: "Sessão Linux Cinnamon real (experimental)", w: 980, h: 680, desk: true, pin: true },
     { id: "firefox", name: "Firefox", icon: "🦊", desc: "Navegador padrão do sistema", w: 920, h: 600, desk: true, pin: true },
     { id: "loja", name: "Loja de Apps", icon: "🛍️", desc: "Instalar apps e pacotes reais", w: 820, h: 580, desk: true, pin: true },
     { id: "remoto", name: "Área de Trabalho Remota", icon: "🖥️", desc: "Conectar via VNC (noVNC)", w: 900, h: 620, desk: true, pin: false },
@@ -83,11 +85,13 @@
     { id: "editor", name: "Editor de Texto", icon: "📝", desc: "Escrever e salvar", w: 720, h: 520, desk: true, pin: false },
     { id: "calculadora", name: "Calculadora", icon: "🧮", desc: "Contas rápidas", w: 360, h: 520, desk: false, pin: false },
     { id: "configuracoes", name: "Configurações", icon: "⚙️", desc: "Papel de parede, memória, tela", w: 720, h: 560, desk: true, pin: true },
+    { id: "painel", name: "Painel de Controle", icon: "🎛️", desc: "Dispositivos, aparência, som, rede e privacidade", w: 820, h: 620, desk: true, pin: true },
+    { id: "som", name: "Som", icon: "🔊", desc: "Saídas de áudio e teste", w: 620, h: 440, desk: false, pin: false },
     { id: "servicos", name: "Serviços", icon: "🧩", desc: "Init e serviços do sistema", w: 760, h: 580, desk: false, pin: false },
     { id: "usuarios", name: "Usuários", icon: "👥", desc: "Usuários, grupos e sudo", w: 760, h: 600, desk: false, pin: false },
     { id: "rede", name: "Rede", icon: "🌐", desc: "Conectividade, IP e DNS", w: 760, h: 580, desk: false, pin: false },
     { id: "logs", name: "Logs do Sistema", icon: "📜", desc: "Boot, kernel e eventos", w: 820, h: 600, desk: false, pin: false },
-    { id: "atualizacoes", name: "Atualizações", icon: "🔄", desc: "Verificar e aplicar pelo repositório Sinth", w: 760, h: 560, desk: false, pin: false },
+    { id: "atualizacoes", name: "Atualizações", icon: "🔄", desc: "Verificar e aplicar atualizações Debian", w: 760, h: 560, desk: false, pin: false },
     { id: "help", name: "Help", icon: "📖", desc: "Manual completo do sistema", w: 820, h: 620, desk: true, pin: false },
     { id: "sobre", name: "Sobre o Sistema", icon: "💻", desc: "Kernel, hardware e limites", w: 680, h: 560, desk: true, pin: false }
   ];
@@ -103,6 +107,8 @@
       wins[k].task.classList.toggle("active", k === id && !wins[k].root.classList.contains("hidden"));
     });
     if (wins[id]) wins[id].root.style.zIndex = ++zTop;
+    if (emulator && emulator.keyboard_set_status) emulator.keyboard_set_status(id === "cinnamon");
+    if (emulator && emulator.mouse_set_status) emulator.mouse_set_status(id === "cinnamon");
   }
   function refreshPins() {
     document.querySelectorAll(".pin").forEach(function (p) {
@@ -123,6 +129,7 @@
     var w = Math.min(app.w, layerW - 12), h = Math.min(app.h, layerH - 12);
     if (layerW < 640) { w = layerW - 8; h = layerH - 8; }
     var root = el("div", "win");
+    root.dataset.app = id;
     root.style.width = w + "px"; root.style.height = h + "px";
     root.style.left = Math.max(4, (layerW - w) / 2 + (cascade % 5) * 28 - 56) + "px";
     root.style.top = Math.max(4, (layerH - h) / 2 + (cascade % 5) * 22 - 44) + "px";
@@ -219,8 +226,18 @@
   }
 
   /* ---------- kernel Linux real (Sinth OS) ---------- */
-  var emulator = null, term = null, fit = null, booted = false, booting = false;
-  var bootEl, bootMsg, bootBar, statusEl, termEl;
+  var emulator = null, term = null, fit = null, booted = false, booting = false, bootFailed = false, bootWatchdogTimer = null;
+  var bootEl, bootMsg, bootBar, bootRetryBtn, statusEl, termEl;
+  var linuxScreen = document.createElement("div");
+  linuxScreen.className = "sinth-linux-screen";
+  linuxScreen.style.cssText = "width:100%;height:100%;min-height:320px;background:#02060d;overflow:auto;display:flex;align-items:center;justify-content:center;";
+  var linuxScreenText = document.createElement("div");
+  linuxScreenText.style.cssText = "white-space:pre;font:14px monospace;line-height:14px;color:#d9ecff;";
+  var linuxScreenCanvas = document.createElement("canvas");
+  linuxScreenCanvas.style.cssText = "display:none;max-width:100%;max-height:100%;object-fit:contain;";
+  linuxScreen.append(linuxScreenText, linuxScreenCanvas);
+  winLayer.appendChild(linuxScreen);
+  linuxScreen.style.display = "none";
   /* logs do sistema: eventos do desktop + serial do guest (boot/kernel) */
   var sysLog = [], guestLog = [], serialLine = "";
   function logEvent(src, msg) {
@@ -233,6 +250,7 @@
       var line = stripAnsi(serialLine).trim();
       serialLine = "";
       if (line) {
+        splashConsoleWrite(line);
         guestLog.push(line);
         if (guestLog.length > 600) guestLog.shift();
         if (!booted) {
@@ -349,7 +367,7 @@
         "float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }" +
         "float noise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f);" +
         " return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y); }" +
-        "float fbm(vec2 p){ float v=0.0,a=0.55; for(int i=0;i<5;i++){ v+=a*noise(p); p=p*2.03+vec2(17.3,9.1); a*=0.52; } return v; }" +
+        "float fbm(vec2 p){ float v=0.0,a=0.55; for(int i=0;i<4;i++){ v+=a*noise(p); p=p*2.03+vec2(17.3,9.1); a*=0.52; } return v; }" +
         "void main(){" +
         " vec2 uv=vUv; vec2 c=uv-vec2(0.5,0.54); c.x*=uRes.x/uRes.y;" +
         " float t=uTime;" +
@@ -457,8 +475,8 @@
     }
 
     var mobile = Math.min(innerWidth, innerHeight) < 700 || (navigator.deviceMemory && navigator.deviceMemory <= 4);
-    var N_LETTER = mobile ? 9500 : 16000, N_STAR = mobile ? 900 : 1500,
-        N_RING = mobile ? 1100 : 1900, N_DUST = mobile ? 500 : 900;
+    var N_LETTER = mobile ? 7500 : 13000, N_STAR = mobile ? 700 : 1200,
+        N_RING = mobile ? 900 : 1500, N_DUST = mobile ? 400 : 700;
     var total = N_LETTER + N_STAR + N_RING + N_DUST;
     var starts = new Float32Array(total * 3), targets = new Float32Array(total * 3), misc = new Float32Array(total * 4);
     var idx = 0;
@@ -510,7 +528,7 @@
     var bgBuf = buffer(new Float32Array([-1, -1, 3, -1, -1, 3]));
     var startBuf = buffer(starts), targetBuf = buffer(targets), miscBuf = buffer(misc);
 
-    var dpr = Math.min(window.devicePixelRatio || 1, mobile ? 1.6 : 1.9);
+    var dpr = Math.min(window.devicePixelRatio || 1, mobile ? 1.25 : 1.5);
     function resize() {
       cv.width = Math.round(innerWidth * dpr);
       cv.height = Math.round(innerHeight * dpr);
@@ -527,8 +545,14 @@
     var ptTime = gl.getUniformLocation(ptProg, "uTime"), ptAspect = gl.getUniformLocation(ptProg, "uAspect"),
         ptFit = gl.getUniformLocation(ptProg, "uFit"), ptDpr = gl.getUniformLocation(ptProg, "uDpr");
 
-    var t0 = performance.now();
+    var t0 = performance.now(), lastFrame = 0;
     function frame(now) {
+      /* depois que o nome cristalizou, 30fps basta: nao competir
+         com o download/decode nem com o boot do guest */
+      if (now - t0 > 4500 && now - lastFrame < 33) {
+        splashAnim = requestAnimationFrame(frame); return;
+      }
+      lastFrame = now;
       var t = reduced ? 7.5 : (now - t0) / 1000;
       var aspect = cv.width / cv.height;
       var fit = Math.max(0.52, Math.min(1, aspect / 1.45));
@@ -588,7 +612,7 @@
 
   function hideSplash(force) {
     if (!splash) return;
-    var wait = force ? 0 : Math.max(0, 4400 - (performance.now() - splashShownAt));
+    var wait = force ? 0 : Math.max(0, 3200 - (performance.now() - splashShownAt));
     clearTimeout(splashHideTimer);
     splashHideTimer = setTimeout(function () {
       splash.classList.add("done");
@@ -596,14 +620,83 @@
     }, wait);
   }
 
+  var splashConsoleLines = [];
+  function splashConsoleWrite(line) {
+    var panel = $("splashConsole");
+    if (!panel || !line) return;
+    var clean = stripAnsi(String(line)).replace(/\s+/g, " ").trim();
+    if (!clean) return;
+    splashConsoleLines.push(clean.slice(0, 150));
+    if (splashConsoleLines.length > 10) splashConsoleLines.shift();
+    panel.textContent = splashConsoleLines.join("\n");
+    panel.scrollTop = panel.scrollHeight;
+  }
+  var bootElapsedTimer = null, bootStartedAt = 0;
+  var bootStages = [
+    "Preparando ambiente e emulador",
+    "Carregando kernel Linux",
+    "Carregando initramfs Debian 13",
+    "Alocando memória da máquina virtual",
+    "Iniciando kernel e serviços Debian"
+  ];
+  function renderBootStages(pct, waiting) {
+    var panel = $("splashStages");
+    if (!panel) {
+      panel = document.createElement("ol");
+      panel.id = "splashStages";
+      panel.setAttribute("aria-label", "Etapas da inicialização");
+      panel.style.cssText = "width:min(560px,86vw);margin:12px auto 0;padding:0;display:grid;gap:6px;list-style:none;text-align:left;font:11px/1.35 ui-monospace,monospace;color:rgba(225,240,250,.78)";
+      var style = document.createElement("style");
+      style.textContent = "#splashStages li{display:flex;align-items:center;gap:9px;min-height:15px}#splashStages .dot{width:7px;height:7px;border-radius:50%;background:#52616b;flex:0 0 7px}#splashStages li.done .dot{background:#78c9a7;box-shadow:0 0 8px #78c9a7}#splashStages li.active .dot{background:#8bcfff;box-shadow:0 0 10px #8bcfff;animation:sinthStagePulse 1.4s ease-in-out infinite}#splashStages li.active{color:#f2f8ff}@keyframes sinthStagePulse{50%{opacity:.35;transform:scale(.72)}}#splashBarFill.boot-indeterminate{width:100%!important;background:linear-gradient(90deg,transparent,#8bcfff 45%,#d7efff 50%,#8bcfff 55%,transparent);background-size:220% 100%;animation:sinthBootSweep 1.8s linear infinite}@keyframes sinthBootSweep{from{background-position:100% 0}to{background-position:-120% 0}}";
+      document.head.appendChild(style);
+      var msg = $("splashMsg");
+      if (msg && msg.parentNode) msg.parentNode.insertBefore(panel, msg.nextSibling);
+    }
+    var active = pct >= 96 ? 4 : pct >= 94 ? 3 : pct >= 38 ? 2 : pct >= 8 ? 1 : 0;
+    panel.innerHTML = bootStages.map(function (label, i) {
+      var state = i < active ? "done" : i === active ? "active" : "";
+      if (waiting && i === 4) state = "active";
+      return '<li class="' + state + '"><span class="dot"></span><span>' +
+        (i < active ? "✓ " : i === active ? "› " : "· ") + label + "</span></li>";
+    }).join("");
+    if (waiting) {
+      var elapsed = Math.max(0, Math.floor((Date.now() - bootStartedAt) / 1000));
+      var clock = Math.floor(elapsed / 60) + ":" + String(elapsed % 60).padStart(2, "0");
+      var last = panel.lastElementChild;
+      if (last) last.querySelector("span:last-child").textContent = "› " + bootStages[4] + " · " + clock;
+    }
+  }
   function progress(pct, msg) {
-    if (bootBar) bootBar.style.width = Math.round(pct) + "%";
+    var waitingForKernel = pct >= 96 && pct < 100;
+    if (bootBar) {
+      bootBar.classList.toggle("boot-indeterminate", waitingForKernel);
+      bootBar.style.width = waitingForKernel ? "100%" : Math.round(pct) + "%";
+    }
     if (bootMsg && msg) bootMsg.textContent = msg;
-    splashProgress(pct, msg);
+    if (msg) splashConsoleWrite("[" + Math.round(pct) + "%] " + msg);
+    splashProgress(waitingForKernel ? 96 : pct, msg);
+    var stageBucket = waitingForKernel ? 99 : Math.round(pct / 4);
+    if (stageBucket !== progress._bucket || pct >= 100) {
+      progress._bucket = stageBucket;
+      renderBootStages(pct, waitingForKernel);
+    }
+    if (waitingForKernel) {
+      if (!bootStartedAt) bootStartedAt = Date.now();
+      if (!bootElapsedTimer) bootElapsedTimer = setInterval(function () {
+        renderBootStages(96, true);
+        var elapsed = Math.floor((Date.now() - bootStartedAt) / 1000);
+        var m = $("splashMsg");
+        if (m) m.textContent = "Kernel em execução · aguardando confirmação do Debian · " +
+          Math.floor(elapsed / 60) + ":" + String(elapsed % 60).padStart(2, "0");
+      }, 1000);
+    } else if (pct >= 100 || pct <= 0) {
+      if (bootElapsedTimer) clearInterval(bootElapsedTimer);
+      bootElapsedTimer = null;
+    }
   }
   function ensureSW() {
     if (!("serviceWorker" in navigator)) return Promise.resolve(false);
-    return navigator.serviceWorker.register("sw.js?v=20261223-14", { updateViaCache: "none" })
+    return navigator.serviceWorker.register("sw.js?v=20261224-fastboot1", { updateViaCache: "none" })
       .then(function () { return true; }).catch(function () { return false; });
   }
   /* repositório de pacotes servido pela própria página (nunca só pelo SW:
@@ -619,64 +712,209 @@
       var at = url.indexOf(marker);
       if (at < 0) return origFetch(input, init);
       var target = decodeURIComponent(url.slice(at + marker.length));
-      var m = target.match(/dl-cdn\.alpinelinux\.org\/sinth\/main\/x86\/([^/?#]+)$/);
-      if (!m) {
-        return origFetch(target, init).catch(function () {
-          return origFetch("https://api.codetabs.com/v1/proxy/?quest=" +
-            encodeURIComponent(target), init);
-        });
-      }
-      var file = m[1];
-      if (!repoCache[file]) {
-        repoCache[file] = origFetch("repo-data/" + file + ".b64.txt")
-          .then(function (r) { if (!r.ok) throw new Error("repo HTTP " + r.status); return r.text(); })
-          .then(function (t) { return b64ToBuffer(t.trim()); });
-      }
-      return repoCache[file].then(function (buf) {
-        return new Response(buf.slice(0), { status: 200, headers: { "Content-Type": "application/octet-stream" } });
-      }).catch(function (err) {
-        delete repoCache[file];
-        return new Response("repo error: " + err.message, { status: 502 });
+      return origFetch(target, init).catch(function () {
+        return origFetch("https://api.codetabs.com/v1/proxy/?quest=" +
+          encodeURIComponent(target), init);
+      }).catch(function () {
+        return origFetch("https://api.allorigins.win/raw?url=" +
+          encodeURIComponent(target), init);
       });
     };
   }
+  /* Diagnóstico de sessão removido do caminho de inicialização. Logs de boot/kernel continuam no app Logs. */
   function b64ToBuffer(b64) {
     var bin = atob(b64), bytes = new Uint8Array(bin.length);
     for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     return bytes.buffer;
   }
-  function loadPart(manifest, key, label, from, to) {
-    var part = manifest[key];
-    var out = new Uint8Array(part.size);
-    var done = 0, next = 0, offsets = part.chunks.map(function () { return 0; });
-    return new Promise(function (resolve, reject) {
-      function worker() {
-        if (next >= part.chunks.length) return Promise.resolve();
-        var i = next++, fn = part.chunks[i];
-        return fetch("payload/" + fn).then(function (r) {
-          if (!r.ok) throw new Error("chunk " + fn + " HTTP " + r.status);
-          return r.text();
-        }).then(function (t) {
-          var bin = atob(t.trim());
-          offsets[i] = bin.length;
-          part._pending = part._pending || {};
-          part._pending[i] = bin;
-          done++;
-          progress(from + (to - from) * done / part.chunks.length,
-            label + " (" + done + "/" + part.chunks.length + ")");
-          return worker();
+  /* Download da imagem (kernel + initramfs) otimizado:
+     - kernel e initramfs em paralelo (antes: um depois do outro, 3 vias)
+     - 6-10 vias conforme aparelho/conexao
+     - Cache API direto da pagina, chaveado pelo SHA do manifesto:
+       a segunda abertura nao baixa nada de novo (o SW sozinho nao
+       controlava a primeira visita e nada ficava guardado)
+     - decode base64 em Web Worker: a thread principal (e a abertura
+       3D) nao trava decodificando ~260 MB de texto
+     - SHA-256 conferido no download; vindo do cache ja verificado,
+       nao repete a conta sobre 181 MB a cada abertura */
+  var bootTimings = { t0: performance.now() };
+  window.__sinthBootTimings = bootTimings;
+  function decodeB64Main(buf) {
+    var src = new Uint8Array(buf), table = decodeB64Main.table;
+    if (!table) {
+      table = decodeB64Main.table = new Int16Array(256).fill(-1);
+      var abc = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+      for (var i = 0; i < 64; i++) table[abc.charCodeAt(i)] = i;
+    }
+    var out = new Uint8Array((src.length * 3 / 4) | 0), o = 0, acc = 0, bits = 0;
+    for (var j = 0; j < src.length; j++) {
+      var v = table[src[j]];
+      if (v < 0) continue;
+      acc = (acc << 6) | v; bits += 6;
+      if (bits >= 8) { bits -= 8; out[o++] = (acc >> bits) & 255; }
+    }
+    return out.subarray(0, o);
+  }
+  var decodeWorkers = null, decodeSeq = 0, decodePending = {};
+  function getDecodeWorkers() {
+    if (decodeWorkers !== null) return decodeWorkers;
+    decodeWorkers = [];
+    try {
+      var code = "var T=new Int16Array(256).fill(-1);" +
+        "var A='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';" +
+        "for(var i=0;i<64;i++)T[A.charCodeAt(i)]=i;" +
+        "onmessage=function(e){var src=new Uint8Array(e.data.buf);" +
+        "var out=new Uint8Array((src.length*3/4)|0),o=0,acc=0,bits=0;" +
+        "for(var j=0;j<src.length;j++){var v=T[src[j]];if(v<0)continue;" +
+        "acc=(acc<<6)|v;bits+=6;if(bits>=8){bits-=8;out[o++]=(acc>>bits)&255;}}" +
+        "var done=out.subarray(0,o);" +
+        "postMessage({id:e.data.id,buf:done.buffer},[done.buffer]);};";
+      var url = URL.createObjectURL(new Blob([code], { type: "text/javascript" }));
+      for (var i = 0; i < 2; i++) {
+        var w = new Worker(url);
+        w.onmessage = function (e) {
+          var job = decodePending[e.data.id];
+          if (job) { delete decodePending[e.data.id]; job(new Uint8Array(e.data.buf)); }
+        };
+        w.onerror = function () { decodeWorkers = []; };
+        decodeWorkers.push(w);
+      }
+    } catch (e) { decodeWorkers = []; }
+    return decodeWorkers;
+  }
+  function decodeChunk(buf) {
+    var workers = getDecodeWorkers();
+    if (!workers.length) return Promise.resolve(decodeB64Main(buf));
+    var id = ++decodeSeq;
+    return new Promise(function (resolve) {
+      decodePending[id] = resolve;
+      workers[id % workers.length].postMessage({ id: id, buf: buf }, [buf]);
+    });
+  }
+  function loadImage(manifest) {
+    var parts = ["kernel", "initramfs"].map(function (key) {
+      var part = manifest[key];
+      if (!part || !part.size || !Array.isArray(part.chunks) || !part.chunks.length)
+        throw new Error("Manifesto invalido para " + key + ".");
+      return { key: key, part: part, out: new Uint8Array(part.size), received: 0 };
+    });
+    var totalSize = parts.reduce(function (a, p) { return a + p.part.size; }, 0);
+    var tasks = [];
+    parts.forEach(function (p) {
+      var chunkSize = p.part.chunk_size || 1500000;
+      p.part.chunks.forEach(function (filename, index) {
+        tasks.push({ p: p, filename: filename, offset: index * chunkSize,
+          expected: Math.min(chunkSize, p.part.size - index * chunkSize) });
+      });
+    });
+    var conn = navigator.connection || {};
+    var lanes = hw().mobile ? 6 : 10;
+    if (conn.saveData || /2g/.test(conn.effectiveType || "")) lanes = 4;
+    var cacheName = "sinthos-payload-v2-" + (manifest.initramfs.sha256 || "x").slice(0, 16);
+    var started = performance.now(), doneBytes = 0, cacheHits = 0, fromNetwork = 0;
+    var lastProgress = 0, cachePuts = [];
+    bootTimings.downloadStart = Math.round(started - bootTimings.t0);
+    if (navigator.storage && navigator.storage.persist)
+      navigator.storage.persist().catch(function () {});
+    function report(force) {
+      var now = performance.now();
+      if (!force && now - lastProgress < 250) return;
+      lastProgress = now;
+      var elapsed = Math.max(0.25, (now - started) / 1000);
+      var mb = doneBytes / 1048576, totalMb = totalSize / 1048576;
+      progress(8 + 84 * doneBytes / totalSize,
+        "Baixando Debian 13 amd64 · " + mb.toFixed(0) + " / " + totalMb.toFixed(0) +
+        " MB · " + (mb / elapsed).toFixed(1) + " MB/s" +
+        (cacheHits ? " · " + cacheHits + " partes do cache" : ""));
+    }
+    return (window.caches ? caches.open(cacheName).catch(function () { return null; })
+      : Promise.resolve(null)).then(function (cache) {
+      if (window.caches) caches.keys().then(function (keys) {
+        keys.filter(function (k) { return k.indexOf("sinthos-") === 0 && k !== cacheName; })
+          .forEach(function (k) { caches.delete(k); });
+      }).catch(function () {});
+      var next = 0;
+      function runTask(task, attempt) {
+        var cacheKey = "https://linkialex-star.github.io/SINTH-S/webos/payload/" + task.filename + "?sha=" +
+          (task.p.part.sha256 || "").slice(0, 12);
+        var url = "https://linkialex-star.github.io/SINTH-S/webos/payload/" + task.filename + "?v=20261224-payload5";
+        var get = cache ? cache.match(cacheKey).then(function (hit) {
+            if (hit) { cacheHits++; return hit.arrayBuffer(); }
+            return null;
+          }).catch(function () { return null; })
+          : Promise.resolve(null);
+        return get.then(function (buf) {
+          if (buf) return buf;
+          fromNetwork++;
+          return fetch(url).then(function (r) {
+            if (!r.ok) throw new Error("chunk " + task.filename + " HTTP " + r.status);
+            if (cache) cachePuts.push(cache.put(cacheKey, r.clone()).catch(function () {}));
+            return r.arrayBuffer();
+          });
+        }).then(function (buf) {
+          return decodeChunk(buf);
+        }).then(function (bytes) {
+          /* padding base64 do ultimo chunk gera ate 2 bytes a mais */
+          if (bytes.length > task.expected && bytes.length - task.expected <= 2)
+            bytes = bytes.subarray(0, task.expected);
+          if (bytes.length !== task.expected)
+            throw new Error("Chunk inconsistente: " + task.filename + " (" + bytes.length +
+              " bytes; esperado " + task.expected + "). Recarregue a imagem do sistema.");
+          task.p.out.set(bytes, task.offset);
+          task.p.received += bytes.length;
+          doneBytes += bytes.length;
+          report(false);
+        }).catch(function (err) {
+          if (attempt < 2 && !/inconsistente/.test(err.message || ""))
+            return new Promise(function (r) { setTimeout(r, 600 * (attempt + 1)); })
+              .then(function () { return runTask(task, attempt + 1); });
+          throw err;
         });
       }
-      Promise.all([worker(), worker(), worker()]).then(function () {
-        var pos = 0;
-        for (var i = 0; i < part.chunks.length; i++) {
-          var bin = part._pending && part._pending[i];
-          if (bin) for (var k = 0; k < bin.length; k++) out[pos + k] = bin.charCodeAt(k);
-          pos += offsets[i];
-        }
-        delete part._pending;
-        resolve(out.buffer);
-      }, reject);
+      function worker() {
+        if (next >= tasks.length) return Promise.resolve();
+        return runTask(tasks[next++], 0).then(worker);
+      }
+      var pool = [];
+      for (var i = 0; i < Math.min(lanes, tasks.length); i++) pool.push(worker());
+      return Promise.all(pool);
+    }).then(function () {
+      report(true);
+      bootTimings.downloadEnd = Math.round(performance.now() - bootTimings.t0);
+      bootTimings.cacheHits = cacheHits;
+      bootTimings.chunks = tasks.length;
+      bootTimings.fromNetwork = fromNetwork;
+      logEvent("boot", "imagem baixada em " +
+        ((bootTimings.downloadEnd - bootTimings.downloadStart) / 1000).toFixed(1) +
+        "s (" + cacheHits + "/" + tasks.length + " partes do cache)");
+      parts.forEach(function (p) {
+        if (p.received !== p.part.size)
+          throw new Error("Arquivo incompleto: " + p.key);
+      });
+      var verifiedKey = "sinthos-verified-" + (manifest.initramfs.sha256 || "").slice(0, 16);
+      var alreadyVerified = false;
+      try { alreadyVerified = localStorage.getItem(verifiedKey) === "1"; } catch (e) {}
+      if (alreadyVerified && fromNetwork === 0) return parts;
+      if (!window.crypto || !crypto.subtle) return parts;
+      return Promise.all(parts.map(function (p) {
+        if (!p.part.sha256) return null;
+        return crypto.subtle.digest("SHA-256", p.out).then(function (hash) {
+          var actual = Array.from(new Uint8Array(hash))
+            .map(function (b) { return b.toString(16).padStart(2, "0"); }).join("");
+          if (actual !== p.part.sha256)
+            throw new Error("Integridade SHA-256 invalida em " + p.key +
+              ". Atualize o cache e tente novamente.");
+        });
+      })).then(function () {
+        try { localStorage.setItem(verifiedKey, "1"); } catch (e) {}
+        return parts;
+      });
+    }).then(function (parts) {
+      /* nao segura o boot esperando gravar o cache; termina em fundo */
+      Promise.allSettled(cachePuts).then(function () {
+        bootTimings.cacheStored = Math.round(performance.now() - bootTimings.t0);
+      });
+      return { kernel: parts[0].out.buffer, initramfs: parts[1].out.buffer };
     });
   }
   function loadScript(src) {
@@ -717,32 +955,43 @@
     new ResizeObserver(function () { try { fit.fit(); } catch (e) {} }).observe(termEl);
   }
   function boot() {
-    if (booted || booting) return;
+    if (booted || booting || bootFailed) return;
     if (!hw().wasm) {
       progress(0, "Este navegador não tem WebAssembly — o kernel não consegue bootar aqui.");
       setStatus("Sem WebAssembly neste navegador");
       return;
     }
     booting = true;
+    bootStartedAt = Date.now();
+    if (bootElapsedTimer) clearInterval(bootElapsedTimer);
+    bootElapsedTimer = null;
+    if (bootRetryBtn) bootRetryBtn.hidden = true;
     showSplash("Ligando o Sinth OS…");
     bootEl.classList.remove("done");
+    clearTimeout(boot._releaseTimer);
+    boot._releaseTimer = setTimeout(function () {
+      if (booted || bootFailed) return;
+      hideSplash(true);
+      if (!settings.autologin && lock.classList.contains("hidden"))
+        showLock("booting");
+      logEvent("boot", "desktop liberado; Debian segue carregando em segundo plano");
+    }, 3600);
     progress(2, "Preparando o Sinth OS…");
     installRepoRelay();
-    ensureSW().then(function () {
-      progress(5, "Baixando o emulador…");
-      return Promise.all([
+    ensureSW(); /* em fundo: registrar o SW nao pode atrasar o download */
+    progress(5, "Baixando o emulador…");
+    Promise.all([
         loadScript(V86_BASE + "libv86.js"),
-        fetch("payload/manifest.json").then(function (r) { return r.json(); })
-      ]);
-    }).then(function (res) {
+        fetch("https://linkialex-star.github.io/SINTH-S/webos/payload/manifest.json?v=20261224-payload4", { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("manifest HTTP " + r.status); return r.json(); })
+      ]).then(function (res) {
       var manifest = res[1];
-      return loadPart(manifest, "kernel", "Baixando o kernel Linux 7.3", 8, 38)
-        .then(function (kernel) {
-          return loadPart(manifest, "initramfs", "Baixando o Sinth OS", 38, 92)
-            .then(function (initramfs) { return { kernel: kernel, initramfs: initramfs }; });
-        });
+      if (manifest.distribution !== "Debian GNU/Linux 13 (trixie)" || manifest.architecture !== "amd64") {
+        throw new Error("Imagem incompatível: esperado Debian 13 amd64; recebido " + manifest.distribution + " / " + manifest.architecture + ". Atualize os arquivos do sistema.");
+      }
+      return loadImage(manifest);
     }).then(function (img) {
-      progress(95, "Ligando a máquina…");
+      progress(94, "Alocando " + guestRamMB() + " MB para a máquina virtual x86-64 · imagem Debian " +
+        (img.initramfs.byteLength / 1048576).toFixed(1) + " MB…");
       if (!term) makeTerm();
       var h = hw();
       emulator = new window.V86({
@@ -751,49 +1000,88 @@
         vga_memory_size: (h.mobile ? 8 : 16) * 1024 * 1024,
         bios: { url: BIOS_BASE + "seabios.bin" },
         vga_bios: { url: BIOS_BASE + "vgabios.bin" },
+        screen_container: linuxScreen,
+        acpi: true,
         bzimage: { buffer: img.kernel },
         initrd: { buffer: img.initramfs },
-        cmdline: "console=tty0 console=ttyS0,115200 rdinit=/init",
+        cmdline: "console=tty0 console=ttyS0,115200 rdinit=/init quiet loglevel=3",
         net_device: { type: "ne2k", relay_url: "fetch", cors_proxy: "repo-proxy?url=" },
         autostart: true
       });
-      var buf = "";
-      emulator.add_listener("serial0-output-byte", function (b) {
-        var ch = String.fromCharCode(b);
-        feedSerial(ch);
+      if (emulator.keyboard_set_status) emulator.keyboard_set_status(focusedId === "cinnamon");
+      if (emulator.mouse_set_status) emulator.mouse_set_status(focusedId === "cinnamon");
+      clearTimeout(bootWatchdogTimer);
+      bootWatchdogTimer = setTimeout(function () {
+        if (booted) return;
+        clearTimeout(boot._releaseTimer);
+        booting = false; bootFailed = true;
+        if (bootElapsedTimer) clearInterval(bootElapsedTimer);
+        bootElapsedTimer = null;
+        if (bootRetryBtn) bootRetryBtn.hidden = false;
+        splashConsoleWrite("ERRO: kernel não confirmou o boot após 240 segundos.");
+        progress(0, "O kernel não concluiu a inicialização em 4 minutos. Confira o registro e tente novamente.");
+        setStatus("Boot não confirmado — use Tentar novamente");
+        hideSplash(true);
+        try { if (emulator && typeof emulator.stop === "function") emulator.stop(); } catch (e) {}
+        emulator = null;
+      }, 240000);
+      var buf = "", serialBatch = "", serialFlushTimer = null;
+      function flushSerial() {
+        serialFlushTimer = null;
+        if (!serialBatch) return;
+        var text = serialBatch; serialBatch = "";
+        for (var i = 0; i < text.length; i++) feedSerial(text[i]);
         if (capture) {
-          capture.buf += ch;
+          capture.buf += text;
           var m = capture.buf.match(/SINTH-BEGIN[\r\n]+([\s\S]*?)[\r\n]+SINTH-END:(\d+)/);
           if (m) capture.finish(stripAnsi(m[1]));
-        } else {
-          term.write(ch);
+        } else if (term) {
+          term.write(text);
         }
+      }
+      emulator.add_listener("serial0-output-byte", function (b) {
+        var ch = String.fromCharCode(b);
+        /* lote: escrever no xterm byte a byte travava a interface no boot */
+        serialBatch += ch;
+        if (serialBatch.length >= 4096) flushSerial();
+        else if (!serialFlushTimer) serialFlushTimer = setTimeout(flushSerial, 16);
         if (!booted) {
           buf += ch;
           if (buf.indexOf("SINTH-OS-BOOT-OK") >= 0) {
             booted = true; booting = false;
-            progress(100, "Sinth OS no ar.");
-            logEvent("init", "kernel Linux 7.3 no ar, serviços subiram, shell pronto (xcape)");
+            /* boot event already appears in system log */
+            clearTimeout(bootWatchdogTimer); bootWatchdogTimer = null;
+            progress(100, "Debian inicializado · terminal liberado.");
+            logEvent("init", "kernel Linux x86-64 + Debian 13 no ar; sessão xcape pronta");
+            clearTimeout(boot._releaseTimer);
+            bootTimings.guestReady = Math.round(performance.now() - bootTimings.t0);
+            logEvent("boot", "Debian pronto em " +
+              (bootTimings.guestReady / 1000).toFixed(1) + "s desde a abertura");
             setTimeout(function () {
               bootEl.classList.add("done"); hideSplash();
-              if (!settings.autologin) showLock("login");
-              else logEvent("sessao", "login direto (autologin ligado)");
+              if (!lock.classList.contains("hidden") && lock.dataset.mode === "booting")
+                showLock("login");
+              else if (splash && !splash.classList.contains("done") && !settings.autologin)
+                showLock("login");
+              else logEvent("sessao", "kernel pronto com o desktop já em uso");
             }, 550);
-            setStatus("Sinth OS 1.0 · kernel Linux 7.3 · " + guestRamMB() + " MB RAM · xcape@sinth");
+            setStatus("Sinth WebOS · Debian 13 amd64 · kernel Linux · " + guestRamMB() + " MB RAM · xcape@sinth");
             term.focus();
             setTimeout(installManualInGuest, 6000);
+            setTimeout(restorePendingPackages, 10000);
           }
         }
       });
       emulator.add_listener("emulator-ready", function () {
-        progress(97, "Boot do kernel Linux… (pode levar alguns segundos)");
+        progress(96, "Máquina virtual criada · iniciando kernel Debian 13…");
       });
     }).catch(function (err) {
       booting = false;
-      progress(0, "Falha ao baixar o sistema: " + ((err && err.message) || err || "rede indisponível") + " — toque para fechar e reabra o Terminal.");
+      /* boot event already appears in system log */
+      progress(0, "Falha ao iniciar o sistema: " + ((err && err.message) || err || "rede indisponível") + " — confira o registro e toque em Tentar novamente.");
       if (splash) splash.onclick = function () { hideSplash(true); splash.onclick = null; };
       setTimeout(hideSplash, 3500);
-      setStatus("Erro de download — reabra o Terminal");
+      setStatus("Falha ao iniciar — use Tentar novamente");
     });
   }
 
@@ -806,11 +1094,14 @@
     bootEl.innerHTML = '<div class="boot-logo" aria-hidden="true">&gt;_</div>' +
       '<p id="bootMsg">Ligando o Sinth OS…</p>' +
       '<div class="boot-bar"><div id="bootBarFill"></div></div>' +
-      '<p class="boot-note">Primeira vez baixa o sistema (~22 MB) e guarda em cache. O boot do kernel leva alguns segundos.</p>';
+      '<p class="boot-note">Primeira inicialização: kernel Linux e Debian 13. O registro lateral mostra as etapas reais.</p>' +
+      '<button type="button" class="boot-retry" id="bootRetry" hidden>Tentar novamente</button>';
     termBox.append(termEl, bootEl);
     wrap.appendChild(termBox);
     bootMsg = bootEl.querySelector("#bootMsg");
     bootBar = bootEl.querySelector("#bootBarFill");
+    bootRetryBtn = bootEl.querySelector("#bootRetry");
+    bootRetryBtn.addEventListener("click", function () { bootFailed = false; bootRetryBtn.hidden = true; boot(); });
 
     /* teclas extras para toque: o teclado do celular não tem Ctrl/Tab/setas */
     if (hw().touch) {
@@ -836,16 +1127,18 @@
       wrap.appendChild(keys);
     }
     var status = el("div", "term-status",
-      '<span id="termStatus"><b>Sinth OS</b> · ligando…</span>' +
+      '<span id="termStatus"><b>Sinth WebOS · Debian 13 amd64</b> · ligando…</span>' +
       '<span class="hint">Ctrl+Alt+T terminal · Alt+Tab alterna · Ctrl+Shift+C/V copia/cola</span>');
     wrap.appendChild(status);
     statusEl = status.querySelector("#termStatus");
     rec.body.appendChild(wrap);
     rec.onResize = function () { if (fit) try { fit.fit(); } catch (e) {} };
     rec.onShow = function () {
-      boot();
-      setTimeout(function () { if (fit) try { fit.fit(); } catch (e) {} if (term) term.focus(); }, 60);
+      setTimeout(function () { if (fit) try { fit.fit(); } catch (e) {} if (booted && term) term.focus(); }, 60);
     };
+    /* A VM pertence ao ciclo de montagem do sistema, não ao clique do usuário.
+       O logon só é liberado pelo marcador SINTH-OS-BOOT-OK do Debian. */
+    boot();
   }
 
   /* ---------- Arquivos + Editor (guardados neste navegador) ---------- */
@@ -995,9 +1288,9 @@
   function hwRows() {
     var h = hw();
     return [
-      ["Sistema", "Sinth OS 1.0 (WebOS Edition)"],
-      ["Kernel", "Linux 7.3 real, em PC x86 emulado (v86/WebAssembly)"],
-      ["Distro", "Sinth OS leve estilo Termux, base Alpine"],
+      ["Sistema", "Sinth WebOS (Debian Edition)"],
+      ["Kernel", "Linux real x86-64, PC amd64 emulado (v86_64/WebAssembly)"],
+      ["Distro", "Debian GNU/Linux 13 (trixie), amd64 — minbase"],
       ["Memória do guest", guestRamMB() + " MB" + (settings.ram === "auto" ? " (automática)" : " (escolhida)")],
       ["Processadores do aparelho", h.cores ? h.cores + " núcleos lógicos" : "não informado pelo navegador"],
       ["Memória do aparelho", h.deviceMemoryGB ? "≈ " + h.deviceMemoryGB + " GB" : "não informada pelo navegador"],
@@ -1012,14 +1305,14 @@
     rec.body.appendChild(wrap);
     function render() {
       var wps = [["wp-espaco", "Espaço profundo"]];
-      var rams = [["auto", "Automática"], ["256", "256 MB"], ["384", "384 MB"], ["512", "512 MB"], ["768", "768 MB"]];
+      var rams = [["auto", "Automática (768 MB)"], ["768", "768 MB"], ["1024", "1 GB"]];
       wrap.innerHTML = "<h2>Configurações</h2>" +
         "<h3>Papel de parede</h3><div class='wp-row'>" +
         wps.map(function (w) {
           return "<button type='button' class='wp-swatch " + w[0] + (settings.wallpaper === w[0] ? " sel" : "") +
             "' data-wp='" + w[0] + "'>" + w[1] + "</button>";
         }).join("") + "</div>" +
-        "<h3>Memória do Linux (guest)</h3><p>Vale no próximo boot do Terminal. Automática lê a memória e os núcleos do aparelho: celular recebe menos, PC forte recebe mais.</p>" +
+        "<h3>Memória do Linux (guest)</h3><p>Vale no próximo boot do Terminal. Automática reserva 768 MB para o Debian 13; 1 GB pode ser selecionado em aparelhos com mais memória.</p>" +
         "<div class='seg'>" + rams.map(function (r) {
           return "<button type='button' data-ram='" + r[0] + "'" +
             (String(settings.ram) === r[0] ? " class='on'" : "") + ">" + r[1] + "</button>";
@@ -1087,12 +1380,12 @@
         hwRows().map(function (r) { return "<tr><td>" + esc(r[0]) + "</td><td>" + esc(r[1]) + "</td></tr>"; }).join("") +
         "</table><p id='sobreBattery'></p>" +
         "<h3>Limites honestos</h3>" +
-        "<p>• O navegador não entrega o hardware de verdade: o Linux roda num PC x86 emulado (WebAssembly), " +
+        "<p>• O navegador não entrega o hardware de verdade: o Linux roda num PC amd64 x86-64 emulado (v86_64/WebAssembly), " +
         "com RAM adaptada ao aparelho, rede pelo navegador (sites externos podem barrar por CORS) e sem acesso a USB, disco ou GPU reais.</p>" +
         "<p>• A sessão do Linux vive na memória: recarregar a página reinicia o sistema. " +
         "Fechar a janela do Terminal não mata o kernel — reabrir volta à mesma sessão.</p>" +
         "<p>• Os arquivos do programa Arquivos ficam guardados neste navegador, separados do sistema de arquivos do guest.</p>" +
-        "<p>• Primeiro boot baixa o sistema (~22 MB) e guarda em cache; depois abre rápido.</p>";
+        "<p>• Primeiro boot baixa kernel e initramfs Debian 13 amd64 e guarda em cache; o tamanho é exibido no manifesto.</p>";
       if (navigator.getBattery) {
         navigator.getBattery().then(function (bat) {
           var p = wrap.querySelector("#sobreBattery");
@@ -1108,9 +1401,11 @@
 
   /* ---------- Loja de Apps: desktop instalável + pacotes do sistema ---------- */
   var STORE_CATS = [
-    ["produtividade", "✅ Produtividade"], ["criatividade", "🎨 Criatividade"],
-    ["utilidades", "🧰 Utilidades"], ["sistema", "💻 Sistema e Terminal"],
-    ["jogos", "🎮 Jogos e Diversão"]
+    ["todas", "⭐ Destaques"], ["internet", "🌐 Internet"],
+    ["escritorio", "📄 Escritório"], ["desenvolvimento", "⌨️ Desenvolvimento"],
+    ["graficos", "🎨 Gráficos"], ["multimedia", "🎬 Áudio e vídeo"],
+    ["sistema", "⚙️ Sistema"], ["utilidades", "🧰 Utilidades"],
+    ["produtividade", "✅ Produtividade"], ["jogos", "🎮 Jogos"]
   ];
   var STORE_APPS = [
     { id: "tarefas", name: "Tarefas", icon: "✅", desc: "Lista de tarefas guardada no navegador", w: 560, h: 560, cats: ["produtividade"] },
@@ -1137,23 +1432,46 @@
     { id: "reacao", name: "Teste de Reação", icon: "⚡", desc: "Espere o verde e toque rápido", w: 560, h: 540, cats: ["jogos"] }
   ];
   var STORE_PKGS = [
+    ["cinnamon-core","Ambiente desktop Cinnamon — componentes essenciais"],["cinnamon","Shell Cinnamon"],["muffin","Gerenciador de janelas e compositor Cinnamon"],["cinnamon-session","Gerenciador de sessão Cinnamon"],["cinnamon-settings-daemon","Serviços de configuração Cinnamon"],["nemo","Gerenciador de arquivos Cinnamon"],["xserver-xorg","Servidor gráfico X.Org"],["xserver-xorg-video-vesa","Driver gráfico VESA"],["xserver-xorg-legacy","Wrapper do servidor X.Org"],["xinit","Inicializador de sessão X11"],["dbus","Barramento de mensagens do sistema"],["dbus-x11","Sessão D-Bus para aplicações gráficas"],["xterm","Terminal gráfico X11"],["mesa-utils","Ferramentas de diagnóstico OpenGL"],
     ["git","Controle de versão"],["tmux","Multiplexador de terminal"],["tree","Árvore de diretórios"],
-    ["rsync","Sincronização de arquivos"],["wget","Baixar arquivos pela rede"],["sqlite","Banco de dados SQLite"],
+    ["rsync","Sincronização de arquivos"],["wget","Baixar arquivos pela rede"],["sqlite3","Banco de dados SQLite"],
     ["strace","Rastrear chamadas do sistema"],["socat","Relay de sockets"],["ncdu","Uso de disco interativo"],
-    ["openssh","Cliente SSH"],["lua5.4","Linguagem Lua 5.4"],["net-tools","Ferramentas de rede clássicas"]
+    ["openssh-client","Cliente SSH"],["lua5.4","Linguagem Lua 5.4"],["net-tools","Ferramentas de rede clássicas"],
+    ["build-essential","Compiladores GCC, make e ferramentas de desenvolvimento"],["python3","Linguagem Python 3"],
+    ["python3-pip","Instalador de pacotes Python"],["nodejs","Runtime JavaScript Node.js"],["npm","Gerenciador de pacotes Node.js"],
+    ["php-cli","Interpretador PHP"],["ruby","Linguagem Ruby"],["perl","Linguagem Perl"],
+    ["golang","Compilador Go"],["rustc","Compilador Rust"],["cargo","Gerenciador de pacotes Rust"],
+    ["default-jdk","Java Development Kit"],["openjdk-17-jre","Java Runtime"],["jq","Processador JSON"],
+    ["yq","Processador YAML"],["ripgrep","Busca textual rápida"],["fd-find","Busca de arquivos"],
+    ["fzf","Busca interativa no terminal"],["bat","Visualizador de arquivos com realce"],["vim","Editor Vim"],
+    ["emacs-nox","Editor Emacs no terminal"],["micro","Editor de texto moderno"],["zip","Compactador ZIP"],
+    ["unzip","Extrator ZIP"],["p7zip-full","Compactação 7-Zip"],["tar","Arquivador tar"],
+    ["xz-utils","Compactação XZ"],["bzip2","Compactação bzip2"],["gpg","Criptografia GnuPG"],
+    ["openssl","Ferramentas SSL/TLS"],["curl","Transferência HTTP e FTP"],["dnsutils","Ferramentas DNS"],
+    ["traceroute","Rastreamento de rotas de rede"],["nmap","Scanner de rede"],["tcpdump","Analisador de tráfego"],
+    ["mtr-tiny","Diagnóstico de rotas"],["whois","Consulta WHOIS"],["netcat-openbsd","Cliente TCP/UDP"],
+    ["ffmpeg","Conversão de áudio e vídeo"],["imagemagick","Ferramentas de imagem"],["gimp","Editor de imagens GIMP"],
+    ["inkscape","Editor vetorial Inkscape"],["audacity","Editor de áudio Audacity"],["mpv","Reprodutor multimídia"],
+    ["vlc","Reprodutor VLC"],["libreoffice-writer","Editor de documentos"],["libreoffice-calc","Planilhas"],
+    ["firefox-esr","Navegador Firefox ESR"],["chromium","Navegador Chromium"],["thunar","Gerenciador de arquivos"],
+    ["xfce4-terminal","Terminal XFCE"],["xterm","Terminal X11"],["htop","Monitor de processos"],
+    ["btop","Monitor de sistema"],["neofetch","Resumo visual do sistema"],["fastfetch","Resumo de sistema"],
+    ["man-db","Páginas de manual"],["manpages","Manuais do Linux"],["bash-completion","Autocompletar comandos"],
+    ["systemd","Ferramentas systemd"],["cron","Agendador de tarefas"],["unattended-upgrades","Atualizações automáticas"]
   ];
-  /* 10 sugestões por categoria (apps do desktop e pacotes reais) */
+  /* Seleção editorial de programas comuns no ecossistema Linux.
+     Pacotes são resolvidos e instalados pelos repositórios Debian configurados. */
   var STORE_SUGGESTIONS = {
-    produtividade: ["app:tarefas","app:notas","app:pomodoro","app:cronometro","app:relogio",
-                    "app:palavras","app:senhas","app:conversor","pkg:sqlite","pkg:lua5.4"],
-    criatividade: ["app:desenho","app:cores","app:piano","app:metronomo","app:emoji",
-                   "app:memoria","app:dados","app:notas","app:palavras","app:relogio"],
-    utilidades: ["app:conversor","app:senhas","app:base64","app:jsonfmt","app:hash",
-                 "app:uuid","app:cronometro","app:relogio","app:palavras","app:emoji"],
-    sistema: ["pkg:git","pkg:tmux","pkg:tree","pkg:rsync","pkg:wget",
-              "pkg:sqlite","pkg:strace","pkg:socat","pkg:ncdu","pkg:openssh"],
-    jogos: ["app:memoria","app:dados","app:jokenpo","app:adivinhe","app:reacao",
-            "app:piano","app:metronomo","app:desenho","app:cores","app:emoji"]
+    todas: ["pkg:firefox-esr","pkg:chromium","pkg:libreoffice-writer","pkg:gimp","pkg:vlc","pkg:git","pkg:htop","pkg:tree","app:tarefas","app:notas"],
+    internet: ["pkg:firefox-esr","pkg:chromium","pkg:curl","pkg:wget","pkg:openssh-client"],
+    escritorio: ["pkg:libreoffice-writer","pkg:libreoffice-calc","app:notas","app:tarefas","app:palavras"],
+    desenvolvimento: ["pkg:git","pkg:build-essential","pkg:python3","pkg:python3-pip","pkg:nodejs","pkg:npm","pkg:sqlite3","pkg:vim","pkg:tmux"],
+    graficos: ["pkg:gimp","pkg:inkscape","pkg:imagemagick","app:desenho","app:cores"],
+    multimedia: ["pkg:vlc","pkg:mpv","pkg:audacity","pkg:ffmpeg","app:piano","app:metronomo"],
+    sistema: ["pkg:cinnamon-core","pkg:nemo","pkg:htop","pkg:btop","pkg:tree","pkg:rsync","pkg:ncdu","pkg:openssh-client"],
+    utilidades: ["pkg:zip","pkg:unzip","pkg:jq","pkg:curl","pkg:wget","pkg:sqlite3","pkg:fastfetch","pkg:man-db","app:conversor","app:senhas"],
+    produtividade: ["app:tarefas","app:notas","app:pomodoro","app:cronometro","app:relogio","app:palavras"],
+    jogos: ["app:memoria","app:dados","app:jokenpo","app:adivinhe","app:reacao","app:piano"]
   };
   function syncInstalledApps() {
     STORE_APPS.forEach(function (a) {
@@ -1764,17 +2082,40 @@
   function buildLoja(rec) {
     var wrap = el("div", "scroll store");
     rec.body.appendChild(wrap);
-    var query = "", cat = "todas";
+    var query = "", cat = "todas", debResults = [], debStatus = "", debOutput = "";
     function pkgCmd(action, name) {
-      openApp("terminal");
-      var tries = 0;
-      (function send() {
+      if (!/^[a-z0-9][a-z0-9+.-]*$/.test(name)) return Promise.resolve(false);
+      var started = Date.now();
+      function waitBoot() {
         if (booted && emulator) {
-          emulator.serial0_send("sudo apt " + action + " " + name + "\n");
-          return;
+          setStatus("Debian · " + (action === "install" ? "instalando " : "removendo ") + name + "…");
+          return guestRun("sudo apt-get " + action + " -y " + name + " 2>&1; echo __SINTH_APT_STATUS:$?", 240000)
+            .then(function (out) {
+              debOutput = out;
+              if (term) term.write("\r\n" + out + "\r\n");
+              var ok = /__SINTH_APT_STATUS:0/.test(out);
+              if (ok && action === "install" && settings.pkgInstalled.indexOf(name) < 0) settings.pkgInstalled.push(name);
+              if (ok && action === "remove") settings.pkgInstalled = settings.pkgInstalled.filter(function (x) { return x !== name; });
+              saveSettings();
+              debStatus = ok ? (name + (action === "install" ? " instalado com sucesso." : " removido com sucesso.")) :
+                ("Falha ao " + (action === "install" ? "instalar " : "remover ") + name + ". Consulte a saída no Terminal.");
+              logEvent("apt", debStatus);
+              render();
+              return ok;
+            }).catch(function (err) {
+              debStatus = "Erro no APT: " + err.message;
+              render();
+              return false;
+            });
         }
-        if (++tries < 90) setTimeout(send, 1000);
-      })();
+        if (Date.now() - started > 600000) {
+          debStatus = "O Debian ainda não terminou de iniciar. Abra o Terminal e tente novamente.";
+          render();
+          return Promise.resolve(false);
+        }
+        return new Promise(function (resolve) { setTimeout(function () { resolve(waitBoot()); }, 1000); });
+      }
+      return waitBoot();
     }
     function appCard(a) {
       var inst = settings.installed.indexOf(a.id) >= 0;
@@ -1789,11 +2130,11 @@
     function pkgCard(pk) {
       var inst = settings.pkgInstalled.indexOf(pk[0]) >= 0;
       return "<div class='store-card'><span class='glyph'>📦</span><b>" + esc(pk[0]) + "</b>" +
-        "<small>" + esc(pk[1]) + " · pacote do sistema</small>" +
+        "<small>" + esc(pk[1]) + " · pacote Debian real</small>" +
         (inst
-          ? "<span><button type='button' class='btn' data-pkgopen='" + pk[0] + "'>Ver no Terminal</button> " +
-            "<button type='button' class='btn danger' data-pkgun='" + pk[0] + "'>Remover</button></span>"
-          : "<button type='button' class='btn primary' data-pkginst='" + pk[0] + "'>Instalar</button>") +
+          ? "<span><button type='button' class='btn' data-pkgopen='" + esc(pk[0]) + "'>Ver no Terminal</button> " +
+            "<button type='button' class='btn danger' data-pkgun='" + esc(pk[0]) + "'>Remover</button></span>"
+          : "<button type='button' class='btn primary' data-pkginst='" + esc(pk[0]) + "'>Instalar pelo APT</button>") +
         "</div>";
     }
     function cardFor(ref) {
@@ -1805,56 +2146,91 @@
       var pk = STORE_PKGS.filter(function (x) { return x[0] === parts[1]; })[0];
       return pk ? pkgCard(pk) : "";
     }
-    function matches(text) {
-      return !query || text.toLowerCase().includes(query.toLowerCase());
-    }
+    function matches(text) { return !query || text.toLowerCase().includes(query.toLowerCase()); }
     function render() {
       var body = "";
       if (query) {
         var foundApps = STORE_APPS.filter(function (a) { return matches(a.name + " " + a.desc); });
         var foundPkgs = STORE_PKGS.filter(function (pk) { return matches(pk[0] + " " + pk[1]); });
-        body = "<h3>Resultados para “" + esc(query) + "” (" +
-          (foundApps.length + foundPkgs.length) + ")</h3>" +
+        body = "<h3>Resultados locais (apps e pacotes) — " + (foundApps.length + foundPkgs.length) + "</h3>" +
           (foundApps.length + foundPkgs.length
-            ? "<div class='store-grid'>" + foundApps.map(appCard).join("") +
-              foundPkgs.map(pkgCard).join("") + "</div>"
-            : "<p>Nenhum app ou pacote encontrado. Tente outro termo ou navegue pelas categorias.</p>");
+            ? "<div class='store-grid'>" + foundApps.map(appCard).join("") + foundPkgs.map(pkgCard).join("") + "</div>"
+            : "<p>Nenhum resultado no catálogo local. Use “Pesquisar no Debian” para consultar milhares de pacotes dos repositórios oficiais.</p>");
       } else if (cat === "todas") {
-        body = STORE_CATS.map(function (c) {
-          return "<h3>" + c[1] + " — 10 sugestões</h3><div class='store-grid'>" +
-            STORE_SUGGESTIONS[c[0]].map(cardFor).join("") + "</div>";
-        }).join("") +
-        "<h3>Todos os pacotes do sistema</h3><div class='store-grid'>" +
-        STORE_PKGS.map(pkgCard).join("") + "</div>";
+        body = "<h3>Mais usados no Linux</h3><p>Seleção inicial de programas populares. A instalação é feita pelo APT do Debian.</p>" +
+          "<div class='store-grid'>" + STORE_SUGGESTIONS.todas.map(cardFor).join("") + "</div>" +
+          "<h3>Aplicativos do Sinth</h3><div class='store-grid'>" + STORE_APPS.slice(0,8).map(appCard).join("") + "</div>";
       } else {
-        var label = STORE_CATS.filter(function (c) { return c[0] === cat; })[0][1];
-        body = "<h3>" + label + " — 10 sugestões</h3><div class='store-grid'>" +
-          STORE_SUGGESTIONS[cat].map(cardFor).join("") + "</div>";
+        var selectedCat = STORE_CATS.filter(function (c) { return c[0] === cat; })[0];
+        var label = selectedCat ? selectedCat[1] : "Destaques";
+        body = "<h3>" + label + "</h3><div class='store-grid'>" +
+          (STORE_SUGGESTIONS[cat] || []).map(cardFor).join("") + "</div>";
       }
+      if (debResults.length) body += "<h3>Resultados dos repositórios Debian (" + debResults.length + ")</h3><div class='store-grid'>" +
+        debResults.map(pkgCard).join("") + "</div>";
       wrap.innerHTML = "<h2>🛍️ Loja de Apps</h2>" +
-        "<p>Busque, navegue pelas categorias e instale de verdade: apps do desktop ganham ícone; " +
-        "pacotes do sistema instalam no Linux real pelo repositório Sinth.</p>" +
-        "<p><input id='storeSearch' type='search' placeholder='Buscar apps e pacotes…' value='" + esc(query) + "' " +
+        "<p>Catálogo Sinth + seleção de aplicativos populares do ecossistema Linux. Pacotes marcados como Debian são consultados e instalados pelo APT; a disponibilidade depende dos repositórios ativos. Aplicativos gráficos só abrem quando houver ambiente gráfico compatível.</p>" +
+        "<p><input id='storeSearch' type='search' placeholder='Buscar aplicativos, categorias ou pacotes…' value='" + esc(query) + "' " +
         "style='width:100%;padding:11px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:inherit'></p>" +
-        "<div class='seg'>" +
-        [["todas", "Todas"]].concat(STORE_CATS).map(function (c) {
-          return "<button type='button' data-storecat='" + c[0] + "'" +
-            (cat === c[0] && !query ? " class='on'" : "") + ">" + c[1] + "</button>";
-        }).join("") + "</div>" + body;
+        "<div class='store-categories' style='display:flex;flex-wrap:wrap;gap:7px;margin:10px 0 16px'>" + STORE_CATS.map(function (c) {
+          return "<button type='button' class='btn " + (cat === c[0] ? "primary" : "") + "' data-storecat='" + c[0] + "'>" + c[1] + "</button>";
+        }).join("") + "</div>" +
+        "<div class='toolbar'><button type='button' class='btn' id='aptSearch'>Pesquisar nos repositórios Debian</button>" +
+        "<button type='button' class='btn' id='aptRefresh'>Atualizar catálogo APT</button></div>" +
+        (debStatus ? "<p role='status'>" + esc(debStatus) + "</p>" : "") +
+        (debOutput ? "<pre class='term-output'>" + esc(debOutput.slice(-6000)) + "</pre>" : "") + body;
       var inp = wrap.querySelector("#storeSearch");
       inp.addEventListener("input", function () {
-        query = this.value; render();
-        var n = wrap.querySelector("#storeSearch"); n.focus();
-        n.setSelectionRange(n.value.length, n.value.length);
+        query = this.value; debResults = []; render();
+        var n = wrap.querySelector("#storeSearch"); n.focus(); n.setSelectionRange(n.value.length, n.value.length);
+      });
+      wrap.querySelector("#aptSearch").addEventListener("click", function () {
+        var q = query.trim().replace(/[^a-zA-Z0-9+._ -]/g, "").slice(0,60);
+        if (!q) { debStatus = "Digite o nome de um programa ou uma palavra-chave."; render(); return; }
+        debStatus = "Consultando o catálogo APT do Debian…"; render();
+        var cmd = "apt-cache search '" + q.trim().replace(/\s+/g, ".*") + "' | head -50";
+        openApp("terminal");
+        var started = Date.now();
+        (function wait() {
+          if (booted && emulator) {
+            guestRun(cmd, 90000).then(function (out) {
+              debOutput = out;
+              if (term) term.write("\r\n" + out + "\r\n");
+              debResults = out.split("\n").map(function (line) {
+                var m = line.match(/^([a-z0-9][a-z0-9+.-]*)\s+-\s+(.*)$/i);
+                return m ? [m[1], m[2]] : null;
+              }).filter(Boolean);
+              debStatus = debResults.length ? "Pacotes encontrados no índice local do Debian." :
+                "Nenhum resultado. Atualize o catálogo APT e tente novamente.";
+              render();
+            }).catch(function (e) { debStatus = "Erro na busca APT: " + e.message; render(); });
+          } else if (Date.now() - started < 600000) setTimeout(wait, 1000);
+          else { debStatus = "O Debian ainda está inicializando."; render(); }
+        })();
+      });
+      wrap.querySelector("#aptRefresh").addEventListener("click", function () {
+        debStatus = "Atualizando índices oficiais do Debian…"; render(); openApp("terminal");
+        var started = Date.now();
+        (function wait() {
+          if (booted && emulator) {
+            guestRun("sudo apt-get update", 240000).then(function (out) {
+              debOutput = out;
+              if (term) term.write("\r\n" + out + "\r\n");
+              debStatus = /Err:|Failed to fetch|Temporary failure|Could not resolve/.test(out) ?
+                "A atualização do catálogo falhou. Verifique a conexão no Terminal." : "Catálogo Debian atualizado.";
+              logEvent("apt", debStatus); render();
+            }).catch(function (e) { debStatus = "Erro no apt-get update: " + e.message; render(); });
+          } else if (Date.now() - started < 600000) setTimeout(wait, 1000);
+          else { debStatus = "O Debian ainda está inicializando."; render(); }
+        })();
       });
       wrap.querySelectorAll("[data-storecat]").forEach(function (b) {
-        b.addEventListener("click", function () { cat = b.dataset.storecat; query = ""; render(); });
+        b.addEventListener("click", function () { cat = b.dataset.storecat; query = ""; debResults = []; render(); });
       });
       wrap.querySelectorAll("[data-inst]").forEach(function (b) {
         b.addEventListener("click", function () {
           if (settings.installed.indexOf(b.dataset.inst) < 0) settings.installed.push(b.dataset.inst);
-          saveSettings(); syncInstalledApps(); renderDeskIcons(); render();
-          logEvent("loja", "app instalado: " + b.dataset.inst);
+          saveSettings(); syncInstalledApps(); renderDeskIcons(); render(); logEvent("loja", "app instalado: " + b.dataset.inst);
         });
       });
       wrap.querySelectorAll("[data-uninst]").forEach(function (b) {
@@ -1863,46 +2239,82 @@
           saveSettings(); syncInstalledApps(); renderDeskIcons(); render();
         });
       });
-      wrap.querySelectorAll("[data-open]").forEach(function (b) {
-        b.addEventListener("click", function () { openApp(b.dataset.open); });
-      });
+      wrap.querySelectorAll("[data-open]").forEach(function (b) { b.addEventListener("click", function () { openApp(b.dataset.open); }); });
       wrap.querySelectorAll("[data-pkginst]").forEach(function (b) {
-        b.addEventListener("click", function () {
-          if (settings.pkgInstalled.indexOf(b.dataset.pkginst) < 0)
-            settings.pkgInstalled.push(b.dataset.pkginst);
-          saveSettings(); render(); pkgCmd("install", b.dataset.pkginst);
-        });
+        b.addEventListener("click", function () { pkgCmd("install", b.dataset.pkginst); });
       });
       wrap.querySelectorAll("[data-pkgun]").forEach(function (b) {
-        b.addEventListener("click", function () {
-          settings.pkgInstalled = settings.pkgInstalled.filter(function (x) { return x !== b.dataset.pkgun; });
-          saveSettings(); render(); pkgCmd("remove", b.dataset.pkgun);
-        });
+        b.addEventListener("click", function () { pkgCmd("remove", b.dataset.pkgun); });
       });
       wrap.querySelectorAll("[data-pkgopen]").forEach(function (b) {
-        b.addEventListener("click", function () { openApp("terminal"); });
+        b.addEventListener("click", function () { openApp("terminal"); guestRun("dpkg -s " + b.dataset.pkgopen, 30000); });
       });
     }
     rec.onShow = render;
     render();
   }
-
   /* ---------- sessão do usuário: salvar / importar (.config) ---------- */
+  function safePackageList(items) {
+    if (!Array.isArray(items)) return [];
+    return Array.from(new Set(items.filter(function (name) {
+      return typeof name === "string" && /^[a-z0-9][a-z0-9+.-]*(?::[a-z0-9-]+)?$/.test(name);
+    }))).slice(0, 250);
+  }
   function exportSession() {
-    var data = {
-      formato: "sinth-webos-sessao", versao: 1,
-      exportadoEm: new Date().toISOString(), usuario: "xcape",
-      settings: settings, arquivos: fsRoot,
-      notas: (function () { try { return JSON.parse(localStorage.getItem("sinthos-notes") || "[]"); } catch (e) { return []; } })()
-    };
-    var a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)],
-      { type: "application/json;charset=utf-8" }));
-    a.download = "sinth-webos-xcape.config";
-    a.click();
-    setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+    var collect = booted && emulator
+      ? guestRun("apt-mark showmanual | sort -u | head -250", 90000).catch(function () { return []; })
+      : Promise.resolve([]);
+    collect.then(function (out) {
+      var packages = safePackageList(String(out || "").split(/\r?\n/));
+      if (!packages.length) packages = safePackageList(settings.pkgInstalled || []);
+      var data = {
+        formato: "sinth-webos-sessao", versao: 2,
+        exportadoEm: new Date().toISOString(), usuario: "xcape",
+        settings: settings, arquivos: fsRoot, pacotesDebian: packages,
+        origemPacotes: booted ? "apt-mark showmanual" : "lista local disponível; guest desligado",
+        notas: (function () { try { return JSON.parse(localStorage.getItem("sinthos-notes") || "[]"); } catch (e) { return []; } })()
+      };
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)],
+        { type: "application/json;charset=utf-8" }));
+      a.download = "sinth-webos-xcape.config";
+      a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+      logEvent("backup", "sessão exportada com " + packages.length + " pacotes Debian manuais");
+    }).catch(function (err) {
+      alert("Não foi possível consultar os pacotes do Linux: " + err.message);
+    });
   }
   var importInput = null;
+  function restorePendingPackages() {
+    var pending = safePackageList(settings.restorePackagesPending || []);
+    if (!pending.length || !booted || !emulator) return Promise.resolve(false);
+    settings.restorePackagesPending = [];
+    saveSettings();
+    var batches = [];
+    for (var i = 0; i < pending.length; i += 12) batches.push(pending.slice(i, i + 12));
+    setStatus("Restaurando " + pending.length + " pacotes Debian do backup…");
+    var chain = guestRun("sudo apt-get update", 240000).then(function (out) {
+      if (term) term.write("\r\n" + out + "\r\n");
+      return batches.reduce(function (p, batch) {
+        return p.then(function () {
+          return guestRun("sudo apt-get install -y --no-install-recommends " + batch.join(" "), 300000)
+            .then(function (result) { if (term) term.write("\r\n" + result + "\r\n"); });
+        });
+      }, Promise.resolve());
+    });
+    return chain.then(function () {
+      settings.pkgInstalled = pending.slice(); saveSettings();
+      setStatus("Pacotes do backup restaurados.");
+      logEvent("backup", pending.length + " pacotes Debian reinstalados");
+      return true;
+    }).catch(function (err) {
+      settings.restorePackagesPending = pending; saveSettings();
+      setStatus("Restauração de pacotes incompleta: " + err.message);
+      logEvent("backup", "falha ao restaurar pacotes: " + err.message);
+      return false;
+    });
+  }
   function importSession() {
     if (!importInput) {
       importInput = el("input"); importInput.type = "file";
@@ -1914,18 +2326,27 @@
         importInput.value = "";
         if (!f) return;
         f.text().then(function (t) {
+          if (f.size > 20 * 1024 * 1024) throw new Error("backup maior que o limite de 20 MB");
           var data = JSON.parse(t);
-          if (!data || data.formato !== "sinth-webos-sessao")
-            throw new Error("arquivo não é uma sessão do Sinth WebOS");
+          if (!data || data.formato !== "sinth-webos-sessao" || ![1, 2].includes(data.versao))
+            throw new Error("arquivo ou versão de sessão não reconhecida");
+          var packages = safePackageList(data.pacotesDebian || []);
+          if (packages.length && !confirm("O backup contém " + packages.length +
+              " pacotes Debian. Deseja reinstalá-los pelo APT? Isso pode consumir dados e tempo.")) packages = [];
           if (data.settings) { Object.assign(settings, data.settings);
-            settings.wallpaper = "wp-espaco"; settings.session = "petroleo"; saveSettings(); }
+            settings.wallpaper = "wp-espaco"; settings.session = "petroleo"; }
+          settings.restorePackagesPending = packages;
           if (data.arquivos && data.arquivos.type === "dir") { fsRoot = data.arquivos; saveFs(); }
           if (Array.isArray(data.notas)) {
             try { localStorage.setItem("sinthos-notes", JSON.stringify(data.notas)); } catch (e) {}
           }
+          saveSettings();
           desktop.className = "desktop " + settings.wallpaper;
           syncInstalledApps(); renderDeskIcons(); renderPins();
-          alert("Sessão importada: personalizações, apps instalados e arquivos restaurados.");
+          if (packages.length && booted) restorePendingPackages();
+          alert("Configurações, arquivos e notas recuperados. " +
+            (packages.length ? packages.length + " pacotes serão reinstalados no Debian." :
+              "Nenhum pacote Debian será reinstalado."));
         }).catch(function (err) {
           alert("Não consegui importar: " + ((err && err.message) || err));
         });
@@ -2225,9 +2646,9 @@
         "<tr><td>Init (Sinth OS)</td><td>" + (booted ? "✅ serviços subiram no boot" : "aguardando o kernel") + "</td></tr>" +
         "<tr><td>Shell (bash, usuário xcape)</td><td>" + (booted ? "✅ pronto no Terminal" : "aguardando") + "</td></tr>" +
         "<tr><td>Rede do guest (ne2k via navegador)</td><td>" + (navigator.onLine ? "✅ navegador online" : "🚫 navegador offline") + "</td></tr>" +
-        "<tr><td>Repositório de pacotes Sinth</td><td>✅ servido pela própria página</td></tr>" +
+        "<tr><td>Repositórios oficiais Debian</td><td>apt/dpkg configurados no guest</td></tr>" +
         "<tr><td>Área de trabalho (vidro petróleo)</td><td>✅ rodando</td></tr>" +
-        "<tr><td>Firefox (navegador padrão)</td><td>✅ instalado</td></tr>" +
+        "<tr><td>Navegador WebOS</td><td>webview do navegador anfitrião</td></tr>" +
         "</table>" +
         "<p><button type='button' class='btn primary' id='svcRefresh'>Atualizar estado do guest</button></p>" +
         "<h3>Processos e init do guest (ao vivo)</h3><div id='svcOut'>" +
@@ -2253,7 +2674,7 @@
     rec.body.appendChild(wrap);
     function render(out, msg) {
       wrap.innerHTML = "<h2>👥 Usuários e permissões</h2>" +
-        "<p>Usuários e grupos do Linux real (guest). Criar, remover e dar sudo (grupo <code>wheel</code>) " +
+        "<p>Usuários e grupos do Linux real (guest). Criar, remover e dar sudo (grupo <code>sudo</code>) " +
         "acontece de verdade no sistema — vale enquanto a sessão vive; recarregar a página reinicia o guest.</p>" +
         guestNote() + (msg ? "<p>" + esc(msg) + "</p>" : "") +
         "<p><button type='button' class='btn primary' id='usrRefresh'>Ler usuários do guest</button></p>" +
@@ -2265,7 +2686,7 @@
         "<h3>Gerenciar</h3>" +
         "<p><input id='usrTarget' placeholder='usuário alvo' autocomplete='off' " +
         "style='padding:9px 12px;border-radius:8px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:inherit'> " +
-        "<button type='button' class='btn' id='usrSudo'>Dar sudo (wheel)</button> " +
+        "<button type='button' class='btn' id='usrSudo'>Dar sudo (sudo)</button> " +
         "<button type='button' class='btn' id='usrNoSudo'>Tirar sudo</button> " +
         "<button type='button' class='btn danger' id='usrDel'>Remover usuário</button></p>" +
         "<p>O usuário <b>xcape</b> é o dono da sessão, com sudo sem senha. O <b>root</b> existe no guest e é alcançado via <code>sudo</code>.</p>";
@@ -2284,7 +2705,7 @@
       wrap.querySelector("#usrAdd").addEventListener("click", function () {
         var name = wrap.querySelector("#usrName").value.trim();
         if (!validName(name)) { render(out, "Nome inválido: use letras minúsculas, números, _ ou -."); return; }
-        guestRun("sudo adduser -D -h /home/" + name + " -s /bin/sh " + name + " </dev/null 2>&1; id " + name, 30000)
+        guestRun("sudo useradd -m -d /home/" + name + " -s /bin/bash " + name + " </dev/null 2>&1; id " + name, 30000)
           .then(function () { logEvent("usuarios", "usuário criado: " + name); readUsers("Usuário " + name + " criado no guest ✓"); })
           .catch(function (e) { render(out, e.message); });
       });
@@ -2298,19 +2719,19 @@
       }
       wrap.querySelector("#usrSudo").addEventListener("click", function () {
         var name = target(); if (!name) return;
-        guestRun("sudo addgroup " + name + " wheel 2>&1; id " + name, 30000)
-          .then(function () { readUsers(name + " entrou no grupo wheel (sudo) ✓"); })
+        guestRun("sudo usermod -aG sudo " + name + " 2>&1; id " + name, 30000)
+          .then(function () { readUsers(name + " entrou no grupo sudo (sudo) ✓"); })
           .catch(function (e) { render(out, e.message); });
       });
       wrap.querySelector("#usrNoSudo").addEventListener("click", function () {
         var name = target(); if (!name) return;
-        guestRun("sudo delgroup " + name + " wheel 2>&1; id " + name, 30000)
-          .then(function () { readUsers(name + " saiu do grupo wheel ✓"); })
+        guestRun("sudo gpasswd -d " + name + " sudo 2>&1; id " + name, 30000)
+          .then(function () { readUsers(name + " saiu do grupo sudo ✓"); })
           .catch(function (e) { render(out, e.message); });
       });
       wrap.querySelector("#usrDel").addEventListener("click", function () {
         var name = target(); if (!name) return;
-        guestRun("sudo deluser " + name + " 2>&1; id " + name + " 2>&1", 30000)
+        guestRun("sudo userdel -r " + name + " 2>&1; id " + name + " 2>&1", 30000)
           .then(function () { logEvent("usuarios", "usuário removido: " + name); readUsers("Usuário " + name + " removido do guest ✓"); })
           .catch(function (e) { render(out, e.message); });
       });
@@ -2439,14 +2860,14 @@
     render();
   }
 
-  /* Atualizações: repositório Sinth de verdade, verificar e aplicar */
+  /* Atualizações: repositórios oficiais Debian de verdade, verificar e aplicar */
   function buildAtualizacoes(rec) {
     var wrap = el("div", "scroll");
     rec.body.appendChild(wrap);
     function render(out, msg) {
       wrap.innerHTML = "<h2>🔄 Atualizações</h2>" +
-        "<p>Verifica e aplica atualizações dos pacotes do sistema pelo <b>repositório Sinth</b> " +
-        "(o mesmo do <code>sudo apt update</code>), no Linux real. O sistema em si é atualizado " +
+        "<p>Verifica e aplica atualizações dos pacotes do sistema pelos <b>repositórios oficiais Debian</b> " +
+        "(atualizados com <code>sudo apt update</code>), no Linux real. O sistema em si é atualizado " +
         "publicando uma nova versão da página — o cache troca sozinho na próxima abertura.</p>" +
         guestNote() + (msg ? "<p>" + esc(msg) + "</p>" : "") +
         "<p><button type='button' class='btn primary' id='updCheck'>Verificar atualizações</button> " +
@@ -2461,11 +2882,11 @@
       }
       wrap.querySelector("#updCheck").addEventListener("click", function () {
         run("sudo apt update 2>&1; echo '== pacotes com atualização =='; " +
-          "apk version -l '<' 2>/dev/null || echo '(nenhum pacote desatualizado no repositório Sinth)'",
+          "apt list --upgradable 2>/dev/null || true",
           "Verificação concluída ✓");
       });
       wrap.querySelector("#updApply").addEventListener("click", function () {
-        run("sudo apk upgrade 2>&1 | tail -30; echo '== fim =='; apk version -l '<' 2>/dev/null || true",
+        run("sudo apt upgrade -y 2>&1 | tail -40; echo '== fim =='; apt list --upgradable 2>/dev/null || true",
           "Atualizações aplicadas ✓", 180000);
       });
     }
@@ -2478,7 +2899,7 @@
   /* ---------- Manual do sistema: app Help + help/man no Terminal ---------- */
   var MANUAL = [
     ["inicio", "Primeiros passos",
-     "O Sinth WebOS é um desktop Linux no navegador: o kernel Linux 7.3 boota na inicialização, " +
+     "O Sinth WebOS é um desktop Linux no navegador: o kernel Linux boota na inicialização com Debian GNU/Linux 13 (trixie), " +
      "a tela de login recebe o usuário xcape (sudo sem senha, com opção de entrar direto) e a área de trabalho " +
      "abre com ícones, painel, menu e janelas que arrastam, minimizam, maximizam e fecham.\n" +
      "Botão direito no desktop (ou pressionar e segurar no toque) abre o menu de contexto. " +
@@ -2488,11 +2909,9 @@
      "cd, cat, echo, mkdir, grep, find, tree (após instalar), htop, ps, ip addr.\n" +
      "help mostra este manual; help <topico> ou man <topico> abre a página do tópico " +
      "(ex.: man apt, man rede, man usuarios). Fechar a janela não mata o kernel: reabrir volta à mesma sessão."],
-    ["apt", "Pacotes: apt e pkg",
-     "sudo apt update atualiza o índice do repositório Sinth (123 pacotes). " +
-     "sudo apt install <pacote> instala de verdade (ex.: tree, git, tmux); pkg install <pacote> faz o mesmo no estilo Termux. " +
-     "A camada apt traduz a sintaxe para o gerenciador real (apk) — declarado em apt --help. " +
-     "A Loja de Apps instala pacotes do sistema e apps do desktop; Atualizações verifica e aplica pelo mesmo repositório."],
+    ["apt", "Pacotes: apt e dpkg",
+     "sudo apt update atualiza os índices oficiais do Debian. sudo apt install <pacote> instala pacotes Debian reais via apt/dpkg; sudo apt remove <pacote> remove pacotes. " +
+     "A Loja de Apps encaminha a instalação para o apt nativo. Pacotes gráficos exigem um ambiente gráfico Linux, ainda não integrado às janelas do WebOS. Os pacotes são os oficiais do Debian; não há tradução para apk nem repositório Alpine."],
     ["arquivos", "Arquivos e Editor",
      "Arquivos guarda pastas e documentos neste navegador (criar pasta/arquivo, apagar, abrir no Editor). " +
      "O Editor de Texto edita, salva e baixa o arquivo. USB e Arquivos abre arquivos e pastas reais do aparelho; " +
@@ -2503,7 +2922,7 @@
     ["loja", "Loja de Apps",
      "A Loja tem busca e categorias (Produtividade, Criatividade, Utilidades, Sistema e Terminal, Jogos e Diversão), " +
      "com 10 sugestões em cada uma. Apps do desktop instalam ícone na área de trabalho e no menu; " +
-     "pacotes do sistema instalam no Linux real pelo repositório Sinth, com a instalação visível no Terminal. Desinstalar remove de verdade."],
+     "pacotes do sistema instalam no Linux real pelo repositórios oficiais Debian, com a instalação visível no Terminal. Desinstalar remove de verdade."],
     ["sessao", "Salvar e importar sessão (.config)",
      "Salvar sessão (menu Início, área de trabalho, menu de contexto e Configurações) exporta sinth-webos-xcape.config " +
      "com papel de parede, memória, apps instalados, pacotes, arquivos e notas. Importar sessão carrega um .config e restaura tudo na hora."],
@@ -2512,8 +2931,8 @@
      "a tela de carregamento mostra a barra de progresso e a última linha do boot. O app Serviços mostra o estado real, " +
      "processos (ps), uptime e scripts de init lidos ao vivo do guest."],
     ["usuarios", "Usuários e permissões",
-     "O usuário da sessão é xcape (uid 1000, grupo wheel = sudo sem senha); o root é alcançado via sudo. " +
-     "O app Usuários lê id, /etc/passwd e grupos do guest e permite criar/remover usuários e dar/tirar sudo (wheel) de verdade. " +
+     "O usuário da sessão é xcape (uid 1000, grupo sudo = sudo sem senha); o root é alcançado via sudo. " +
+     "O app Usuários lê id, /etc/passwd e grupos do guest e permite criar/remover usuários e dar/tirar sudo (sudo) de verdade. " +
      "Vale enquanto a sessão vive: recarregar a página reinicia o guest."],
     ["rede", "Rede",
      "O app Rede mostra conectividade, tipo e estimativas do navegador, testa IP público e DNS de verdade e lê a rede do guest " +
@@ -2523,7 +2942,7 @@
      "Logs do Sistema reúne eventos do desktop, linhas do boot/kernel (serial do guest) e o dmesg do Linux real, " +
      "com filtros e download em .txt. É o lugar para diagnosticar boot, rede e atualizações."],
     ["atualizacoes", "Atualizações",
-     "Atualizações verifica pacotes desatualizados no repositório Sinth (sudo apt update + apk version) e aplica com apk upgrade de verdade. " +
+     "Atualizações verifica pacotes desatualizados com apt list --upgradable e aplica com apt upgrade -y no Debian. " +
      "O sistema em si atualiza publicando nova versão da página; o cache troca sozinho na próxima abertura."],
     ["dispositivos", "Dispositivos, USB e hardware",
      "USB e Arquivos reconhece dispositivos USB (WebUSB: fabricante, produto, VID/PID), abre arquivos/pastas do aparelho, " +
@@ -2533,8 +2952,8 @@
      "Cliente VNC real (noVNC): informe o endereço ws:// ou wss:// de um websockify e a senha, se houver; mouse e teclado funcionam na tela remota. " +
      "VNC TCP puro (porta 5900) precisa de websockify na frente, pois o navegador não abre TCP direto."],
     ["limites", "Limites honestos",
-     "O Linux roda num PC x86 emulado (v86/WebAssembly) com RAM adaptada ao aparelho; a sessão vive na memória e recarregar reinicia o sistema. " +
-     "Primeiro boot baixa ~22 MB e guarda em cache. Rede do guest passa pelo navegador (CORS pode barrar sites externos). " +
+     "O Linux roda num PC x86-64 emulado (v86_64/WebAssembly) com RAM adaptada ao aparelho; a sessão vive na memória e recarregar reinicia o sistema. " +
+     "Primeiro boot baixa a imagem Debian 13 amd64 e o kernel x86-64 e guarda em cache. Rede do guest passa pelo navegador (CORS pode barrar sites externos). " +
      "Nada aqui finge ser o que não é: o que não funciona, o sistema declara."]
   ];
   function manualText(topic) {
@@ -2576,50 +2995,148 @@
     rec.onShow = render;
     render();
   }
-  /* instala o manual dentro do guest: pacote embutido (manual.txt +
-     sinth-help) enviado pela serial em pedaços ritmados, sem depender
-     da rede do guest; liga help/man no shell da sessão */
-  var MANUAL_B64 = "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";
+  /* Instala help/man reais no bash do Debian usando os arquivos estáticos
+     publicados junto ao WebOS. O conteúdo é transferido pela serial em blocos. */
   var manualInstalled = false;
+  function utf8Base64(value) {
+    var bytes = new TextEncoder().encode(value), binary = "";
+    for (var i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+    return btoa(binary);
+  }
   function installManualInGuest() {
     if (manualInstalled || !booted) return;
     manualInstalled = true;
-    logEvent("manual", "instalando manual no guest…");
-    /* pedaços pequenos e confirmados um a um: a serial do guest perde
-       bytes em envios grandes de uma vez */
-    var chunks = [];
-    for (var i = 0; i < MANUAL_B64.length; i += 200)
-      chunks.push(MANUAL_B64.slice(i, i + 200));
-    var chain = guestRun("mkdir -p /tmp/sm && : > /tmp/sm/manual.b64 && echo PRONTO", 30000);
-    chunks.forEach(function (c) {
-      chain = chain.then(function () {
-        return guestRun("printf %s '" + c + "' >> /tmp/sm/manual.b64 && echo OK", 30000);
+    Promise.all([
+      fetch("manual.txt?v=20261223-amd64-30", { cache: "no-store" }).then(function (r) {
+        if (!r.ok) throw new Error("manual HTTP " + r.status);
+        return r.text();
+      }),
+      fetch("sinth-help.sh?v=20261223-amd64-30", { cache: "no-store" }).then(function (r) {
+        if (!r.ok) throw new Error("help HTTP " + r.status);
+        return r.text();
+      })
+    ]).then(function (files) {
+      var manual64 = utf8Base64(files[0]), help64 = utf8Base64(files[1]);
+      var chain = guestRun("mkdir -p /tmp/sm /usr/local/bin /usr/share/sinth && : > /tmp/sm/manual.b64 && : > /tmp/sm/help.b64 && echo READY", 30000, true);
+      [[manual64, "/tmp/sm/manual.b64"], [help64, "/tmp/sm/help.b64"]].forEach(function (entry) {
+        for (var i = 0; i < entry[0].length; i += 180) {
+          (function (chunk, path) {
+            chain = chain.then(function () {
+              return guestRun("printf %s '" + chunk + "' >> " + path + " && echo OK", 30000, true);
+            });
+          })(entry[0].slice(i, i + 180), entry[1]);
+        }
       });
-    });
-    chain.then(function () {
-      return guestRun(
-        "base64 -d /tmp/sm/manual.b64 | tar xz -C /tmp/sm" +
-        " && mkdir -p ~/bin ~/.local/share/sinth" +
-        " && cp /tmp/sm/manual.txt ~/.local/share/sinth/manual.txt" +
-        " && install -m 755 /tmp/sm/sinth-help.sh ~/bin/sinth-help" +
-        " && help() { ~/bin/sinth-help \"$@\"; }" +
-        " && man() { ~/bin/sinth-help \"$@\"; }" +
-        " && echo MANUAL-OK", 60000, true);
-    }).then(function (t) {
-      if (t.indexOf("MANUAL-OK") >= 0) {
-        logEvent("manual", "manual instalado no guest (help/man) ✓");
+      return chain.then(function () {
+        return guestRun(
+          "base64 -d /tmp/sm/manual.b64 > /usr/share/sinth/manual.txt" +
+          " && base64 -d /tmp/sm/help.b64 > /usr/local/bin/sinth-help" +
+          " && chmod 755 /usr/local/bin/sinth-help" +
+          " && help() { /usr/local/bin/sinth-help \"$@\"; }" +
+          " && man() { /usr/local/bin/sinth-help \"$@\"; }" +
+          " && echo MANUAL-OK", 60000, true);
+      });
+    }).then(function (out) {
+      if (out.indexOf("MANUAL-OK") >= 0) {
+        logEvent("manual", "help/man instalados no bash Debian ✓");
       } else {
         manualInstalled = false;
-        logEvent("manual", "manual não confirmou no guest: " + t.split("\n").pop());
+        logEvent("manual", "manual não confirmou no guest: " + out.slice(-180));
       }
-    }).catch(function (e) {
+    }).catch(function (err) {
       manualInstalled = false;
-      logEvent("manual", "falha ao instalar manual no guest: " + e.message);
+      logEvent("manual", "falha ao instalar help/man: " + err.message);
     });
   }
 
+  /* ---------- Desktop Cinnamon: sessão Linux real na VGA emulada ---------- */
+  function buildCinnamon(rec) {
+    var wrap = el("div", "app");
+    var status = el("p", "term-status", "O desktop gráfico ainda não foi instalado nesta sessão.");
+    var actions = el("div", "toolbar");
+    var install = el("button", "btn primary", "Instalar Cinnamon real pelo APT");
+    var start = el("button", "btn", "Iniciar Cinnamon");
+    var stop = el("button", "btn", "Encerrar sessão gráfica");
+    install.type = start.type = stop.type = "button";
+    actions.append(install, start, stop);
+    var note = el("p", "ff-note",
+      "Abra o Terminal uma vez para iniciar o Debian; depois instale e inicie a sessão por aqui. " +
+      "Esta janela apresenta a VGA real do mesmo PC amd64. A instalação usa APT oficial; sem GPU passthrough, o compositor pode ficar lento.");
+    wrap.append(el("h2", "", "Desktop Cinnamon"), status, actions, note);
+    linuxScreen.style.display = "flex";
+    linuxScreen.style.width = "100%";
+    linuxScreen.style.height = "auto";
+    linuxScreen.style.flex = "1 1 auto";
+    linuxScreen.style.minHeight = "320px";
+    wrap.append(linuxScreen);
+    rec.body.appendChild(wrap);
+    linuxScreen.addEventListener("pointerdown", function () {
+      if (emulator && emulator.keyboard_set_status) emulator.keyboard_set_status(true);
+      if (emulator && emulator.mouse_set_status) emulator.mouse_set_status(true);
+      linuxScreen.focus();
+    });
+    linuxScreen.tabIndex = 0;
+    function setMsg(msg) { status.textContent = msg; }
+    function run(command, timeout) {
+      if (!booted || !emulator) { setMsg("Abra o Terminal e aguarde o Debian terminar de iniciar."); return Promise.resolve(false); }
+      return guestRun(command, timeout || 900000).then(function (out) {
+        if (term) term.write("\r\n" + out + "\r\n");
+        setMsg(out.slice(-1800) || "Comando concluído.");
+        return out;
+      }).catch(function (err) { setMsg("Falha: " + err.message); return false; });
+    }
+    install.addEventListener("click", function () {
+      if (!confirm("Instalar Cinnamon, Muffin, GTK, Xorg, D-Bus e driver VESA no Debian desta sessão? O download é grande e a sessão é volátil.")) return;
+      install.disabled = true; setMsg("Atualizando APT e instalando componentes Cinnamon reais…");
+      run("sudo apt-get update && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends cinnamon-core xserver-xorg-video-vesa xserver-xorg-video-fbdev xserver-xorg-legacy xinit dbus dbus-x11 xterm mesa-utils; echo __SINTH_CINNAMON_STATUS:$?", 1200000)
+        .then(function (out) {
+          install.disabled = false;
+          var ok = /__SINTH_CINNAMON_STATUS:0/.test(out);
+          setMsg(ok ? "APT confirmou a instalação dos componentes. Use Iniciar Cinnamon para tentar abrir a sessão gráfica." :
+            "APT não confirmou sucesso. Consulte a saída completa no Terminal.");
+          logEvent("cinnamon-apt", "instalação de Cinnamon solicitada");
+        });
+    });
+    start.addEventListener("click", function () {
+      start.disabled = true; setMsg("Preparando Xorg VESA e iniciando a sessão Cinnamon…");
+      run(`sudo mkdir -p /etc/X11/xorg.conf.d /run/user/1000 && sudo chown xcape:xcape /run/user/1000 && printf '%s\\n' 'Section "Device"' ' Identifier "SinthVGA"' ' Driver "vesa"' 'EndSection' | sudo tee /etc/X11/xorg.conf.d/20-sinth-vesa.conf >/dev/null && printf '%s\\n' 'allowed_users=anybody' 'needs_root_rights=yes' | sudo tee /etc/X11/Xwrapper.config >/dev/null && sudo dbus-daemon --system --fork && XDG_RUNTIME_DIR=/run/user/1000 LIBGL_ALWAYS_SOFTWARE=1 nohup dbus-run-session -- startx /usr/bin/cinnamon-session -- :0 -nolisten tcp >/tmp/sinth-cinnamon.log 2>&1 &`, 45000)
+        .then(function () {
+          setTimeout(function () {
+            run("pgrep -a cinnamon || true; pgrep -a Xorg || true; tail -80 /tmp/sinth-cinnamon.log 2>/dev/null || true", 30000)
+              .then(function (out) {
+                start.disabled = false;
+                setMsg(/cinnamon-session|cinnamon --replace|cinnamon\.js/.test(out) ?
+                  "Processos Cinnamon detectados. Clique na tela VGA para capturar teclado e mouse." :
+                  "Não foi possível confirmar a sessão Cinnamon. Consulte o log exibido no Terminal.");
+              });
+          }, 12000);
+        });
+    });
+    stop.addEventListener("click", function () {
+      run("pkill -TERM -f cinnamon-session || true; pkill -TERM Xorg || true; pkill -TERM -f 'startx' || true", 30000)
+        .then(function () { setMsg("Solicitado encerramento da sessão gráfica."); });
+    });
+    rec.onShow = function () { linuxScreen.style.display = "flex"; };
+    rec.onClose = function () {
+      if (emulator && emulator.keyboard_set_status) emulator.keyboard_set_status(false);
+      if (emulator && emulator.mouse_set_status) emulator.mouse_set_status(false);
+      winLayer.appendChild(linuxScreen);
+      linuxScreen.style.display = "none";
+    };
+  }
+
+  function buildPainel(rec) {
+    var wrap=el("div","scroll control-panel"); rec.body.appendChild(wrap);
+    var items=[["🖥️","Tela e brilho","Ajuste visual do desktop","configuracoes"],["⚙️","Configurações gerais","Memória, sessão e preferências","configuracoes"],["📦","Aplicativos","Programas e loja","loja"],["🧩","Serviços","Inicialização e serviços","servicos"],["🔊","Som","Saídas de áudio e teste","som"],["📶","Rede","Conectividade e diagnóstico","rede"],["🔌","Dispositivos","USB e arquivos","dispositivos"],["🔐","Privacidade","Permissões do navegador","sobre"],["💻","Sobre o sistema","Kernel e hardware","sobre"]];
+    function render(){wrap.innerHTML="<h2>🎛️ Painel de Controle</h2><p class='muted'>Gerencie o Sinth WebOS por categorias. Recursos físicos dependem das permissões expostas pelo navegador.</p>"+["Sistema e aparência","Hardware e conectividade","Segurança e informações"].map(function(group,i){var slice=i===0?items.slice(0,4):i===1?items.slice(4,7):items.slice(7);return "<h3>"+group+"</h3><div class='control-grid'>"+slice.map(function(it){return "<button type='button' class='control-tile' data-target='"+it[3]+"'><span class='control-icon'>"+it[0]+"</span><span><b>"+it[1]+"</b><small>"+it[2]+"</small></span><span class='control-arrow'>›</span></button>";}).join("")+"</div>";}).join("")+"<p class='control-foot'>Brilho físico, volume mestre, Wi-Fi e rádios do sistema não podem ser comandados diretamente por uma página web. O painel identifica esses limites e usa APIs reais quando disponíveis.</p>";wrap.querySelectorAll("[data-target]").forEach(function(b){b.addEventListener("click",function(){openApp(b.dataset.target);});});}
+    rec.onShow=render;render();
+  }
+  function buildSom(rec){var wrap=el("div","scroll");rec.body.appendChild(wrap);function render(){wrap.innerHTML="<h2>🔊 Som</h2><p>O navegador não oferece controle do volume mestre do aparelho. Esta tela lista saídas de áudio disponíveis e permite testar a saída de mídia.</p><p><button class='btn primary' id='soundRefresh' type='button'>Atualizar saídas</button> <button class='btn' id='soundTest' type='button'>Testar áudio</button></p><div id='soundDevices'>Consultando…</div><p class='control-foot'>O volume global depende do sistema operacional e não é exposto a páginas web.</p>";var box=wrap.querySelector("#soundDevices");function load(){if(!navigator.mediaDevices||!navigator.mediaDevices.enumerateDevices){box.textContent="API de áudio indisponível.";return;}navigator.mediaDevices.enumerateDevices().then(function(ds){var outs=ds.filter(function(d){return d.kind==="audiooutput";});box.textContent=outs.length?outs.map(function(d,i){return d.label||("Saída de áudio "+(i+1));}).join(" · "):"Nenhuma saída enumerada; o navegador pode exigir permissão.";}).catch(function(e){box.textContent=e.message;});}wrap.querySelector("#soundRefresh").addEventListener("click",load);wrap.querySelector("#soundTest").addEventListener("click",function(){try{var C=window.AudioContext||window.webkitAudioContext;if(!C)throw Error("Web Audio indisponível");var c=new C(),o=c.createOscillator(),g=c.createGain();o.frequency.value=660;g.gain.value=.07;o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+.2);o.onended=function(){c.close();};}catch(e){box.textContent=e.message;}});load();}rec.onShow=render;render();}
+  function requestBluetooth(){if(!navigator.bluetooth||!navigator.bluetooth.requestDevice){alert("Bluetooth indisponível: este navegador/aparelho não expõe Web Bluetooth.");return;}navigator.bluetooth.requestDevice({acceptAllDevices:true}).then(function(d){logEvent("bluetooth","dispositivo selecionado: "+(d.name||"sem nome"));alert("Dispositivo selecionado: "+(d.name||"Bluetooth")+". A conexão depende do suporte do navegador.");}).catch(function(e){if(e.name!=="NotFoundError")alert("Bluetooth: "+e.message);});}
+  function requestLocation(){if(!navigator.geolocation){alert("Geolocalização indisponível neste navegador.");return;}navigator.geolocation.getCurrentPosition(function(p){logEvent("localizacao","permissão concedida; precisão "+Math.round(p.coords.accuracy)+" m");alert("Permissão concedida. Precisão aproximada: "+Math.round(p.coords.accuracy)+" m. Coordenadas não foram armazenadas.");},function(e){alert("Localização não autorizada ou indisponível: "+e.message);},{enableHighAccuracy:false,timeout:10000,maximumAge:60000});}
+
   var BUILDERS = {
-    terminal: buildTerminal, arquivos: buildArquivos, editor: buildEditor,
+    terminal: buildTerminal, painel: buildPainel, som: buildSom, cinnamon: buildCinnamon, arquivos: buildArquivos, editor: buildEditor,
     calculadora: buildCalculadora, configuracoes: buildConfiguracoes, sobre: buildSobre,
     firefox: buildFirefox, loja: buildLoja,
     desenho: buildDesenho, cronometro: buildCronometro, conversor: buildConversor,
@@ -2633,6 +3150,23 @@
     base64: buildBase64, jsonfmt: buildJson, hash: buildHash, uuid: buildUuid,
     jokenpo: buildJokenpo, adivinhe: buildAdivinhe, reacao: buildReacao
   };
+
+  /* Hook de diagnóstico restrito à URL ?e2e=1; não interfere na sessão normal. */
+  if (new URLSearchParams(location.search).has("e2e")) {
+    window.__SINTH_TEST__ = {
+      apps: APPS.map(function (a) { return { id: a.id, name: a.name }; }),
+      storeApps: STORE_APPS.map(function (a) { return { id: a.id, name: a.name }; }),
+      installStoreApp: function (id) {
+        if (settings.installed.indexOf(id) < 0) settings.installed.push(id);
+        saveSettings(); syncInstalledApps(); renderDeskIcons(); renderPins();
+      },
+      openApp: openApp,
+      exportSession: exportSession,
+      importSession: importSession,
+      runCommand: guestRun,
+      state: function () { return { booted: booted, booting: booting, status: statusEl ? statusEl.textContent : "" }; }
+    };
+  }
 
   /* ---------- ícones, painel, menu ---------- */
   function renderDeskIcons() {
@@ -2676,7 +3210,7 @@
     }).forEach(function (app) {
       var b = el("button", "menu-app",
         '<span class="glyph">' + app.icon + "</span><span>" + esc(app.name) + "</span>");
-      b.type = "button"; b.title = app.desc;
+      b.type = "button"; b.dataset.app = app.id; b.title = app.desc;
       b.addEventListener("click", function () { toggleMenu(false); openApp(app.id); });
       box.appendChild(b);
     });
@@ -2729,7 +3263,9 @@
       ? "Sinth WebOS desligado. Ligar recarrega o sistema."
       : mode === "login"
         ? "Bem-vindo ao Sinth WebOS. Kernel no ar, serviços de pé — entre como xcape (sudo sem senha)."
-        : "Tela bloqueada. O Linux segue rodando atrás.";
+        : mode === "booting"
+          ? "Desktop liberado. O Debian ainda está carregando em segundo plano — o Terminal mostra o progresso e libera quando o kernel confirmar."
+          : "Tela bloqueada. O Linux segue rodando atrás.";
     var autoRow = $("lockAutoRow");
     if (autoRow) {
       autoRow.classList.toggle("hidden", mode === "off");
@@ -2799,6 +3335,16 @@
     else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen();
   }
   $("trayFull").addEventListener("click", toggleFullscreen);
+
+  var desktopSnapshot=null;
+  $("showDesktop").addEventListener("click",function(){var ids=Object.keys(wins).filter(function(id){return !wins[id].root.classList.contains("hidden");});if(ids.length){desktopSnapshot=ids;ids.forEach(function(id){wins[id].root.classList.add("hidden");wins[id].task.classList.remove("active");});focusedId=null;}else if(desktopSnapshot){desktopSnapshot.forEach(function(id){if(wins[id]){wins[id].root.classList.remove("hidden");wins[id].task.classList.remove("hidden");}});var last=desktopSnapshot[desktopSnapshot.length-1];if(wins[last])focusWin(last);desktopSnapshot=null;}});
+  var quick=$("quickPanel");
+  function renderQuick(){var n=new Date(),y=n.getFullYear(),m=n.getMonth(),start=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate(),prev=new Date(y,m,0).getDate(),out="<h3>"+n.toLocaleDateString("pt-BR",{month:"long",year:"numeric"})+"</h3><div class='cal-grid'>"+["D","S","T","Q","Q","S","S"].map(function(d){return "<b>"+d+"</b>";}).join("");for(var i=start-1;i>=0;i--)out+="<span class='dim'>"+(prev-i)+"</span>";for(var d=1;d<=days;d++)out+="<span"+(d===n.getDate()?" class='today'":"")+">"+d+"</span>";$("quickCalendar").innerHTML=out+"</div>";$("quickDate").textContent=n.toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"long"});$("quickNetwork").textContent=navigator.onLine?"Conectado":"Sem conexão";}
+  function toggleQuick(show){var open=show!=null?show:quick.classList.contains("hidden");quick.classList.toggle("hidden",!open);if(open)renderQuick();}
+  $("trayQuick").addEventListener("click",function(e){e.stopPropagation();toggleQuick();});$("quickClose").addEventListener("click",function(){toggleQuick(false);});
+  $("quickBrightness").addEventListener("input",function(){var v=Number(this.value);desktop.style.filter="brightness("+v/100+")";$("quickBrightnessValue").textContent=v+"%";});
+  quick.querySelectorAll("[data-quick]").forEach(function(b){b.addEventListener("click",function(){var a=b.dataset.quick;toggleQuick(false);if(a==="network")openApp("rede");else if(a==="sound")openApp("som");else if(a==="bluetooth")requestBluetooth();else if(a==="location")requestLocation();else if(a==="panel")openApp("painel");else if(a==="settings")openApp("configuracoes");});});
+  window.addEventListener("online",renderQuick);window.addEventListener("offline",renderQuick);
 
 
   /* ---------- menu de contexto: botão direito / pressionar e segurar ---------- */
